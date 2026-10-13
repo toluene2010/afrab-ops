@@ -7,117 +7,295 @@
 <title>AFRAB Operations</title>
 <link rel="manifest" href="manifest.json">
 <style>
-  :root{
-    --bg:#0f172a; --panel:#1e293b; --border:#334155; --text:#e2e8f0;
-    --dim:#94a3b8; --accent:#33a7b5; --accent2:#7fbbe3;
-    --green:#22c55e; --orange:#f59e0b; --red:#ef4444; --purple:#8b5cf6;
+  :root {
+    --bg: #090d16;
+    --panel: #131d2e;
+    --panel-hover: #1b2840;
+    --border: #23344d;
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --text: #f8fafc;
+    --dim: #8b9bb4;
+    --dim-light: #cbd5e1;
+    --accent: #22d3ee;
+    --accent-glow: rgba(34, 211, 238, 0.25);
+    --accent-dark: #0891b2;
+    --accent2: #60a5fa;
+    --green: #10b981;
+    --green-glow: rgba(16, 185, 129, 0.25);
+    --orange: #f59e0b;
+    --red: #ef4444;
+    --purple: #8b5cf6;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.4);
   }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;min-height:100%}
-  .screen{display:none;padding:16px 16px 70px 16px}
-  .screen.active{display:block}
-  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;gap:10px}
-  header img{flex-shrink:0}
-  h1{font-size:20px;margin:0;color:var(--accent)}
-  h2{font-size:16px;margin:20px 0 10px 0;color:var(--accent)}
-  .role-pill{background:var(--panel);border:1px solid var(--border);border-radius:20px;padding:6px 14px;font-size:13px;cursor:pointer;white-space:nowrap}
-  .modules{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .module{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 14px;text-align:left;cursor:pointer;min-height:110px;display:flex;flex-direction:column;justify-content:space-between;color:var(--text)}
-  .module:active{transform:scale(.97)}
-  .module .icon{font-size:26px}
-  .module .label{font-size:14px;font-weight:600;margin-top:10px}
-  .module .sub{font-size:11px;color:var(--dim);margin-top:4px}
-  .module.packing{border-color:#2563eb}.module.filling{border-color:#14b8a6}
-  .module.receipt{border-color:#f59e0b}.module.shrink{border-color:#ec4899}
-  .module.coding{border-color:var(--green)}
-  .module.weighing{border-color:var(--accent)}.module.admin{border-color:#64748b}
-  .module.dashboard{border-color:#facc15}
-  .product-item{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
-  .product-item:active{background:#273449}
-  .product-item .code{color:var(--dim);font-size:12px;font-family:monospace}
-  .product-item .name{font-size:14px;margin-top:4px}
-  .search{width:100%;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-size:15px;color:var(--text);margin-bottom:12px}
-  .search:focus{outline:none;border-color:var(--accent)}
-  .back-btn{background:transparent;border:1px solid var(--border);border-radius:8px;padding:6px 12px;color:var(--text);font-size:13px;cursor:pointer;margin-bottom:16px}
-  .action-btn{background:var(--accent);color:white;border:none;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:600;cursor:pointer;margin-right:8px;margin-bottom:8px}
-  .action-btn.alt{background:#475569}.action-btn.green{background:var(--green)}
-  .action-btn.red{background:var(--red)}.action-btn.orange{background:var(--orange)}.action-btn.purple{background:var(--purple)}
-  .empty{text-align:center;padding:40px 20px;color:var(--dim);font-size:14px;line-height:1.6}
-  .loading{text-align:center;padding:40px 20px;color:var(--dim)}
-  .status-bar{position:fixed;bottom:0;left:0;right:0;background:var(--panel);border-top:1px solid var(--border);padding:10px 16px;font-size:12px;color:var(--dim);display:flex;justify-content:space-between;z-index:10}
-  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;margin-right:6px}
-  .dot.offline{background:var(--red)}
-  .material-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;border-left:5px solid var(--green);position:relative}
-  .material-card.warn{border-left-color:var(--orange)}
-  .material-card.danger{border-left-color:var(--red)}
-  .material-card.expired{border-left-color:#475569;opacity:0.7}
-  .material-card.done{opacity:0.5;border-left-color:#475569}
-  .material-card.ticked{border-left-color:var(--accent2);box-shadow:0 0 0 2px var(--accent2) inset}
-  .mat-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px}
-  .mat-code{font-family:monospace;color:var(--dim);font-size:12px}
-  .mat-name{font-size:15px;font-weight:600;margin:4px 0 10px 0}
-  .mat-detail{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
-  .mat-label{color:var(--dim)}
-  .mat-value{color:var(--text);font-family:monospace}
-  .tick-btn{background:transparent;border:2px solid var(--dim);color:var(--dim);border-radius:50%;width:34px;height:34px;font-size:16px;font-weight:700;cursor:pointer;flex-shrink:0}
-  .tick-btn.on{background:var(--green);border-color:var(--green);color:white}
-  .mark-btn{background:transparent;border:1px solid var(--red);color:var(--red);border-radius:6px;padding:6px 10px;font-size:11px;cursor:pointer;margin-top:10px}
-  .unmark-btn{background:transparent;border:1px solid var(--green);color:var(--green);border-radius:6px;padding:6px 10px;font-size:11px;cursor:pointer;margin-top:10px}
-  .edit-btn{background:transparent;border:1px solid var(--accent);color:var(--accent);border-radius:6px;padding:6px 10px;font-size:11px;cursor:pointer;margin-top:10px;margin-right:6px}
-  .alert-pill{display:inline-block;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;margin-top:8px}
-  .alert-pill.ok{background:#14532d;color:#86efac}
-  .alert-pill.warn{background:#78350f;color:#fdba74}
-  .alert-pill.danger{background:#7f1d1d;color:#fecaca}
-  .alert-pill.expired{background:#374151;color:#cbd5e1}
-  .info-banner{background:#1e3a5f;border:1px solid var(--accent);border-radius:10px;padding:12px 14px;font-size:13px;margin-bottom:14px;color:#bae6fd}
-  .err-banner{background:#7f1d1d;border:1px solid var(--red);border-radius:10px;padding:12px 14px;font-size:12px;margin-bottom:14px;color:#fecaca;font-family:monospace;white-space:pre-wrap;word-break:break-all}
-  .ok-banner{background:#14532d;border:1px solid var(--green);border-radius:10px;padding:12px 14px;font-size:13px;margin-bottom:14px;color:#86efac}
-  .field{width:100%;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:14px;color:var(--text);margin-bottom:10px}
-  .field-label{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
-  .entry-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
-  .entry-card h4{margin:0 0 12px 0;color:var(--accent);font-size:14px;display:flex;justify-content:space-between;align-items:center}
-  .entry-row{margin-bottom:10px}
-  .entry-row label{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
-  .entry-row input,.entry-row select{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:14px;color:var(--text)}
-  .picker-btn{width:100%;background:#1e3a5f;border:1px solid var(--accent);color:var(--text);border-radius:8px;padding:10px;font-size:14px;text-align:left;cursor:pointer}
-  .remove-btn{background:transparent;border:1px solid var(--red);color:var(--red);border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer}
-  .session-banner{background:#312e81;border:1px solid #6366f1;border-radius:10px;padding:12px 14px;font-size:13px;margin-bottom:14px;color:#c7d2fe}
-  .batch-pill{display:inline-block;background:var(--purple);color:#fff;padding:4px 10px;border-radius:20px;font-size:13px;font-family:monospace;font-weight:700}
-  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
-  .stat-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px}
-  .stat-card .stat-label{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:0.5px}
-  .stat-card .stat-value{font-size:22px;font-weight:700;color:var(--text);margin-top:6px}
-  .stat-card .stat-sub{font-size:11px;color:var(--dim);margin-top:4px}
-  .stat-card.accent{border-color:var(--accent)}
-  .stat-card.green{border-color:var(--green)}
-  .stat-card.orange{border-color:var(--orange)}
-  .stat-card.purple{border-color:var(--purple)}
-  .list-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px}
-  .list-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
-  .list-row:last-child{border-bottom:none}
-  .list-row .name{color:var(--text)}
-  .list-row .num{font-family:monospace;color:var(--accent2);font-weight:700}
-  .login-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;padding:20px}
-  .login-wrap img{height:80px;width:80px;border-radius:18px;margin-bottom:16px}
-  .login-title{font-size:22px;color:var(--accent);margin-bottom:6px;text-align:center}
-  .login-sub{font-size:13px;color:var(--dim);margin-bottom:28px;text-align:center}
-  .login-input{width:100%;max-width:360px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-size:16px;color:var(--text);margin-bottom:12px}
-  .login-input:focus{outline:none;border-color:var(--accent)}
-  .login-btn{width:100%;max-width:360px;background:var(--accent);color:white;border:none;border-radius:10px;padding:14px;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px}
-  .login-btn:disabled{opacity:.5;cursor:not-allowed}
-  .login-err{color:#fecaca;background:#7f1d1d;border:1px solid var(--red);border-radius:8px;padding:12px;font-size:13px;width:100%;max-width:360px;margin-bottom:16px;text-align:center}
-  .user-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);gap:8px}
-  .user-row:last-child{border-bottom:none}
-  .user-row .uinfo{flex:1}
-  .user-row .uname{font-size:14px;font-weight:600}
-  .user-row .umeta{font-size:11px;color:var(--dim);margin-top:2px}
-  .user-row .inactive{opacity:.5}
-  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}
-  .modal-panel{background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:20px;width:100%;max-width:440px;max-height:85vh;overflow:auto}
-  .modal-panel h3{margin:0 0 16px 0;color:var(--accent);font-size:16px}
-  .report-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
-  .report-btn{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 10px;text-align:center;cursor:pointer;color:var(--text)}
-  .report-btn.active{background:var(--accent);border-color:var(--accent);color:white;font-weight:700}
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    min-height: 100%; -webkit-font-smoothing: antialiased;
+  }
+  .screen { display: none; padding: 18px 18px 75px 18px; animation: screenFade 0.25s ease-out; }
+  .screen.active { display: block; }
+  @keyframes screenFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Header */
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; gap: 12px; }
+  header img { flex-shrink: 0; border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-sm); }
+  h1 { font-size: 21px; margin: 0; color: var(--text); font-weight: 700; letter-spacing: -0.3px; }
+  h2 { font-size: 14px; margin: 24px 0 12px 0; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
+
+  /* Role pill */
+  .role-pill {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.9));
+    border: 1px solid var(--border); border-radius: 9999px;
+    padding: 6px 14px; font-size: 12px; font-weight: 600; color: var(--dim-light);
+    cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+    box-shadow: var(--shadow-sm); transition: all 0.2s ease;
+  }
+  .role-pill:hover, .role-pill:active { border-color: var(--accent); color: var(--text); transform: scale(0.98); }
+
+  /* Grid of modules */
+  .modules { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .module {
+    background: linear-gradient(145deg, #162238, #111a2c);
+    border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 20px 16px; text-align: left; cursor: pointer; min-height: 115px;
+    display: flex; flex-direction: column; justify-content: space-between; color: var(--text);
+    box-shadow: var(--shadow-sm); transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative; overflow: hidden;
+  }
+  .module:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow-md); }
+  .module:active { transform: scale(0.97); }
+  .module .icon { font-size: 28px; line-height: 1; }
+  .module .label { font-size: 14px; font-weight: 700; margin-top: 12px; color: var(--text); }
+  .module .sub { font-size: 11px; color: var(--dim); margin-top: 4px; line-height: 1.3; }
+  .module.packing { border-left: 4px solid #3b82f6; }
+  .module.filling { border-left: 4px solid #06b6d4; }
+  .module.receipt { border-left: 4px solid #f59e0b; }
+  .module.shrink { border-left: 4px solid #ec4899; }
+  .module.coding { border-left: 4px solid var(--green); }
+  .module.weighing { border-left: 4px solid var(--accent); }
+  .module.admin { border-left: 4px solid #64748b; }
+  .module.dashboard { border-left: 4px solid #facc15; }
+
+  /* Product list items */
+  .product-item {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 13px 15px; margin-bottom: 9px; cursor: pointer; transition: all 0.15s ease;
+  }
+  .product-item:hover { border-color: var(--accent); background: var(--panel-hover); }
+  .product-item:active { transform: scale(0.985); }
+  .product-item .code { color: var(--accent2); font-size: 12px; font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 600; }
+  .product-item .name { font-size: 14px; margin-top: 4px; font-weight: 600; color: var(--text); }
+
+  /* Form inputs & search */
+  .search {
+    width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 13px 16px; font-size: 15px; color: var(--text); margin-bottom: 14px;
+    box-shadow: var(--shadow-sm); transition: all 0.2s ease;
+  }
+  .search:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  .field {
+    width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 11px 14px; font-size: 14px; color: var(--text); margin-bottom: 12px;
+    box-shadow: var(--shadow-sm); transition: all 0.2s ease;
+  }
+  .field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  .field-label { display: block; font-size: 12px; font-weight: 600; color: var(--dim-light); margin-bottom: 5px; }
+
+  /* Buttons */
+  .back-btn {
+    background: transparent; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 7px 14px; color: var(--dim-light); font-size: 13px; font-weight: 600;
+    cursor: pointer; margin-bottom: 18px; display: inline-flex; align-items: center; gap: 6px;
+    transition: all 0.15s ease;
+  }
+  .back-btn:hover { border-color: var(--accent); color: var(--text); }
+  .back-btn:active { transform: scale(0.96); }
+
+  .action-btn {
+    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color: #0b1120; border: none; border-radius: var(--radius-md);
+    padding: 11px 18px; font-size: 14px; font-weight: 700; cursor: pointer;
+    margin-right: 8px; margin-bottom: 8px; box-shadow: var(--shadow-sm);
+    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); display: inline-flex;
+    align-items: center; justify-content: center; gap: 8px;
+  }
+  .action-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .action-btn:active { transform: scale(0.97); }
+  .action-btn.alt { background: #334155; color: var(--text); }
+  .action-btn.green { background: linear-gradient(135deg, #10b981, #059669); color: white; }
+  .action-btn.red { background: linear-gradient(135deg, #ef4444, #dc2626); color: white; }
+  .action-btn.orange { background: linear-gradient(135deg, #f59e0b, #d97706); color: white; }
+  .action-btn.purple { background: linear-gradient(135deg, #8b5cf6, #7c3aed); color: white; }
+
+  .empty { text-align: center; padding: 40px 20px; color: var(--dim); font-size: 14px; line-height: 1.6; }
+  .loading { text-align: center; padding: 40px 20px; color: var(--dim); font-size: 14px; }
+
+  /* Status Bar */
+  .status-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(19, 29, 49, 0.94); backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border); padding: 9px 18px; font-size: 12px;
+    color: var(--dim-light); display: flex; justify-content: space-between; align-items: center; z-index: 100;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 7px; box-shadow: 0 0 8px var(--green); }
+  .dot.offline { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+  /* Weighing Progress Bar */
+  .weigh-progress-box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 14px 16px; margin-bottom: 16px; box-shadow: var(--shadow-sm);
+  }
+  .progress-bar {
+    width: 100%; height: 8px; background: rgba(255, 255, 255, 0.1);
+    border-radius: 9999px; overflow: hidden; margin: 8px 0 4px 0;
+  }
+  .progress-fill {
+    height: 100%; background: linear-gradient(90deg, var(--accent), var(--green));
+    border-radius: 9999px; transition: width 0.3s ease;
+  }
+
+  /* Material cards */
+  .material-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 15px; margin-bottom: 11px; border-left: 5px solid var(--green);
+    position: relative; box-shadow: var(--shadow-sm); transition: all 0.2s ease;
+  }
+  .material-card.warn { border-left-color: var(--orange); }
+  .material-card.danger { border-left-color: var(--red); }
+  .material-card.expired { border-left-color: #64748b; opacity: 0.65; }
+  .material-card.done { opacity: 0.55; border-left-color: #475569; }
+  .material-card.ticked {
+    border-left-color: var(--green);
+    background: linear-gradient(145deg, #15293d, #121e33);
+    border-color: rgba(16, 185, 129, 0.4);
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.15);
+  }
+  .mat-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+  .mat-code { font-family: ui-monospace, SFMono-Regular, monospace; color: var(--dim-light); font-size: 12px; font-weight: 600; }
+  .mat-name { font-size: 15px; font-weight: 700; margin: 2px 0 10px 0; color: var(--text); }
+  .mat-detail { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; font-size: 13px; }
+  .mat-label { color: var(--dim); }
+  .mat-value { color: var(--text); font-family: ui-monospace, SFMono-Regular, monospace; font-weight: 500; }
+
+  .tick-btn {
+    background: transparent; border: 2px solid var(--dim); color: var(--dim);
+    border-radius: 50%; width: 36px; height: 36px; font-size: 16px; font-weight: 700;
+    cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .tick-btn.on {
+    background: var(--green); border-color: var(--green); color: white;
+    transform: scale(1.05); box-shadow: 0 0 12px var(--green-glow);
+  }
+
+  .mark-btn { background: transparent; border: 1px solid var(--red); color: var(--red); border-radius: 6px; padding: 6px 10px; font-size: 11px; cursor: pointer; margin-top: 10px; }
+  .unmark-btn { background: transparent; border: 1px solid var(--green); color: var(--green); border-radius: 6px; padding: 6px 10px; font-size: 11px; cursor: pointer; margin-top: 10px; }
+  .edit-btn { background: transparent; border: 1px solid var(--accent); color: var(--accent); border-radius: 6px; padding: 6px 12px; font-size: 11px; font-weight: 600; cursor: pointer; margin-top: 10px; margin-right: 6px; }
+
+  /* Pills & Banners */
+  .alert-pill { display: inline-block; padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; }
+  .alert-pill.ok { background: #064e3b; color: #a7f3d0; border: 1px solid rgba(16, 185, 129, 0.3); }
+  .alert-pill.warn { background: #78350f; color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.3); }
+  .alert-pill.danger { background: #7f1d1d; color: #fecaca; border: 1px solid rgba(239, 68, 68, 0.3); }
+  .alert-pill.expired { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
+
+  .info-banner { background: #0c4a6e; border: 1px solid #0284c7; border-radius: var(--radius-md); padding: 12px 16px; font-size: 13px; margin-bottom: 14px; color: #e0f2fe; line-height: 1.5; }
+  .err-banner { background: #7f1d1d; border: 1px solid var(--red); border-radius: var(--radius-md); padding: 12px 16px; font-size: 12px; margin-bottom: 14px; color: #fecaca; font-family: monospace; white-space: pre-wrap; word-break: break-all; }
+  .ok-banner { background: #064e3b; border: 1px solid var(--green); border-radius: var(--radius-md); padding: 12px 16px; font-size: 13px; margin-bottom: 14px; color: #a7f3d0; font-weight: 600; }
+
+  /* Entry Cards */
+  .entry-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow-sm); }
+  .entry-card h4 { margin: 0 0 14px 0; color: var(--accent2); font-size: 14px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+  .entry-row { margin-bottom: 12px; }
+  .entry-row label { display: block; font-size: 12px; font-weight: 600; color: var(--dim-light); margin-bottom: 5px; }
+  .entry-row input, .entry-row select { width: 100%; background: #0b1120; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 11px 12px; font-size: 14px; color: var(--text); transition: all 0.15s ease; }
+  .entry-row input:focus, .entry-row select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  .picker-btn { width: 100%; background: linear-gradient(145deg, #162a45, #101c2e); border: 1px solid var(--border); color: var(--text); border-radius: var(--radius-sm); padding: 11px 14px; font-size: 14px; text-align: left; cursor: pointer; transition: all 0.15s ease; }
+  .picker-btn:hover { border-color: var(--accent); }
+  .remove-btn { background: transparent; border: 1px solid var(--red); color: var(--red); border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .session-banner { background: #312e81; border: 1px solid #6366f1; border-radius: var(--radius-md); padding: 14px 16px; font-size: 13px; margin-bottom: 16px; color: #c7d2fe; }
+  .batch-pill { display: inline-block; background: var(--purple); color: #fff; padding: 4px 10px; border-radius: 20px; font-size: 13px; font-family: monospace; font-weight: 700; }
+
+  /* Stat Grid / Cards */
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+  .stat-card {
+    background: linear-gradient(145deg, #16243b, #121c2e);
+    border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 16px; box-shadow: var(--shadow-sm); position: relative; overflow: hidden;
+  }
+  .stat-card .stat-label { font-size: 11px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: 0.6px; }
+  .stat-card .stat-value { font-size: 24px; font-weight: 800; color: var(--text); margin-top: 6px; letter-spacing: -0.5px; }
+  .stat-card .stat-sub { font-size: 11px; color: var(--dim); margin-top: 4px; }
+  .stat-card.accent { border-top: 3px solid var(--accent); }
+  .stat-card.green { border-top: 3px solid var(--green); }
+  .stat-card.orange { border-top: 3px solid var(--orange); }
+  .stat-card.purple { border-top: 3px solid var(--purple); }
+
+  .list-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; margin-bottom: 14px; box-shadow: var(--shadow-sm); }
+  .list-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); font-size: 13px; }
+  .list-row:last-child { border-bottom: none; }
+  .list-row .name { color: var(--text); font-weight: 500; }
+  .list-row .num { font-family: ui-monospace, SFMono-Regular, monospace; color: var(--accent2); font-weight: 700; }
+
+  /* Toast Notification */
+  .toast-item {
+    background: rgba(19, 29, 49, 0.95); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 12px 16px; color: var(--text); display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); pointer-events: auto;
+    animation: toastIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .toast-success { border-color: var(--green); }
+  .toast-error { border-color: var(--red); }
+  .toast-info { border-color: var(--accent); }
+  @keyframes toastIn { from { transform: translateY(20px) scale(0.95); opacity: 0; } to { transform: translateY(0) scale(1); opacity: 1; } }
+
+  /* Login Screen */
+  .login-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 85vh; padding: 24px; }
+  .login-card {
+    width: 100%; max-width: 380px; background: linear-gradient(160deg, #152238, #0e1726);
+    border: 1px solid var(--border); border-radius: 20px; padding: 32px 24px;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.5); display: flex; flex-direction: column; align-items: center;
+  }
+  .login-card img { height: 75px; width: 75px; border-radius: 18px; margin-bottom: 18px; box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
+  .login-title { font-size: 22px; font-weight: 800; color: var(--text); margin-bottom: 4px; text-align: center; }
+  .login-sub { font-size: 13px; color: var(--dim); margin-bottom: 24px; text-align: center; }
+  .login-input {
+    width: 100%; background: #0b1120; border: 1px solid var(--border); border-radius: var(--radius-md);
+    padding: 14px 16px; font-size: 15px; color: var(--text); margin-bottom: 14px;
+    transition: all 0.2s ease;
+  }
+  .login-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+  .login-btn {
+    width: 100%; background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color: #0b1120; border: none; border-radius: var(--radius-md); padding: 14px;
+    font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 8px;
+    box-shadow: 0 4px 16px var(--accent-glow); transition: all 0.2s ease;
+  }
+  .login-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .login-btn:active { transform: scale(0.98); }
+  .login-err { color: #fecaca; background: #7f1d1d; border: 1px solid var(--red); border-radius: var(--radius-md); padding: 11px 14px; font-size: 13px; width: 100%; margin-bottom: 14px; text-align: center; }
+
+  .user-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border-subtle); gap: 10px; }
+  .user-row:last-child { border-bottom: none; }
+  .user-row .uinfo { flex: 1; }
+  .user-row .uname { font-size: 14px; font-weight: 700; color: var(--text); }
+  .user-row .umeta { font-size: 12px; color: var(--dim); margin-top: 2px; }
+  .user-row .inactive { opacity: 0.5; }
+
+  /* Modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(4px); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; animation: screenFade 0.2s ease; }
+  .modal-panel { background: #0f172a; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px; width: 100%; max-width: 440px; max-height: 85vh; overflow: auto; box-shadow: var(--shadow-md); }
+  .modal-panel h3 { margin: 0 0 16px 0; color: var(--accent); font-size: 17px; font-weight: 700; }
+  .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .report-btn { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 10px; text-align: center; cursor: pointer; color: var(--text); font-weight: 600; }
+  .report-btn.active { background: linear-gradient(135deg, var(--accent), var(--accent-dark)); border-color: var(--accent); color: #0b1120; font-weight: 800; }
+
   @media print {
     body { background: white; color: black; }
     .screen, .status-bar, .back-btn { display: none !important; }
@@ -142,13 +320,15 @@
 
 <div id="screen-login" class="screen active">
   <div class="login-wrap">
-    <img src="https://cdn.brandfetch.io/iduO5hv2yD/w/400/h/400/theme/dark/icon.png?c=1bxid64Mup7aczewSAYMX&t=1781515577726" alt="Afrab Chem"/>
-    <div class="login-title">AFRAB Operations</div>
-    <div class="login-sub">Sign in to continue</div>
-    <div id="loginErrBox"></div>
-    <input class="login-input" id="li-user" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"/>
-    <input class="login-input" id="li-pass" type="password" placeholder="Passcode" autocomplete="current-password"/>
-    <button class="login-btn" id="li-btn">Sign In</button>
+    <div class="login-card">
+      <img src="https://cdn.brandfetch.io/iduO5hv2yD/w/400/h/400/theme/dark/icon.png?c=1bxid64Mup7aczewSAYMX&t=1781515577726" alt="Afrab Chem"/>
+      <div class="login-title">AFRAB Operations</div>
+      <div class="login-sub">Sign in to continue</div>
+      <div id="loginErrBox" style="width:100%"></div>
+      <input class="login-input" id="li-user" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"/>
+      <input class="login-input" id="li-pass" type="password" placeholder="Passcode" autocomplete="current-password"/>
+      <button class="login-btn" id="li-btn">Sign In</button>
+    </div>
   </div>
 </div>
 
@@ -172,6 +352,7 @@
   <span id="status-text">Ready</span>
 </div>
 
+<div id="toast-container" style="position:fixed;bottom:48px;right:18px;z-index:10000;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:380px;width:calc(100% - 36px);"></div>
 <div id="print-area" class="print-only"></div>
 
 <script>
@@ -395,6 +576,79 @@ function downtimeToHours(s){
 function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
 // ============================================================
+// TOAST & CONFIRM MODAL SYSTEM
+// ============================================================
+function showToast(msg, type = "info", duration = 3800) {
+  let container = document.getElementById("toast-container");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "toast-container";
+    container.style.cssText = "position:fixed;bottom:48px;right:18px;z-index:10000;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:380px;width:calc(100% - 36px);";
+    document.body.appendChild(container);
+  }
+  const toast = document.createElement("div");
+  const isErr = type === "error" || String(msg).toLowerCase().includes("error") || String(msg).toLowerCase().includes("fail");
+  const isOk = type === "success" || String(msg).includes("✅");
+  const actualType = isErr ? "error" : (isOk ? "success" : "info");
+  const borderCol = isErr ? "var(--red)" : (isOk ? "var(--green)" : "var(--accent)");
+  const icon = isErr ? "⚠️" : (isOk ? "✅" : "ℹ️");
+
+  toast.className = `toast-item toast-${actualType}`;
+  toast.style.cssText = `background:rgba(19, 29, 49, 0.96);backdrop-filter:blur(14px);border:1px solid ${borderCol};border-radius:var(--radius-md);padding:12px 16px;color:var(--text);display:flex;align-items:flex-start;gap:12px;box-shadow:0 12px 32px rgba(0,0,0,0.6);pointer-events:auto;font-size:13px;line-height:1.45;animation:toastIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);`;
+  
+  const cleanMsg = String(msg).replace(/^[✅⚠️ℹ️]\s*/, "");
+  toast.innerHTML = `<span style="font-size:16px;flex-shrink:0;line-height:1.2">${icon}</span><span style="flex:1;word-break:break-word">${esc(cleanMsg).replace(/\n/g, '<br>')}</span>`;
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.style.transition = "opacity 0.25s ease, transform 0.25s ease";
+    toast.style.opacity = "0";
+    toast.style.transform = "translateY(8px) scale(0.96)";
+    setTimeout(() => toast.remove(), 260);
+  }, duration);
+}
+
+function showConfirm(title, msg, confirmText = "Confirm", isDanger = false) {
+  return new Promise(resolve => {
+    const overlay = document.createElement("div");
+    overlay.className = "modal-bg";
+    overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.78);backdrop-filter:blur(6px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;";
+
+    const panel = document.createElement("div");
+    panel.className = "modal-panel";
+    panel.style.cssText = "background:#0f172a;border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;width:100%;max-width:380px;box-shadow:var(--shadow-md);text-align:center;";
+
+    const btnCls = isDanger ? "red" : "green";
+    panel.innerHTML = `
+      <div style="font-size:32px;margin-bottom:12px">${isDanger ? '⚠️' : '❓'}</div>
+      <h3 style="margin:0 0 8px 0;color:var(--text);font-size:18px;font-weight:700">${esc(title)}</h3>
+      <div style="font-size:13px;color:var(--dim-light);line-height:1.5;margin-bottom:22px">${esc(msg).replace(/\n/g, '<br>')}</div>
+      <div style="display:flex;gap:10px">
+        <button class="action-btn alt" id="confirm-cancel" style="flex:1;margin:0">Cancel</button>
+        <button class="action-btn ${btnCls}" id="confirm-ok" style="flex:1;margin:0">${esc(confirmText)}</button>
+      </div>
+    `;
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+
+    const cleanup = (res) => {
+      overlay.remove();
+      resolve(res);
+    };
+
+    panel.querySelector("#confirm-cancel").onclick = () => cleanup(false);
+    panel.querySelector("#confirm-ok").onclick = () => cleanup(true);
+    overlay.onclick = (e) => { if (e.target === overlay) cleanup(false); };
+  });
+}
+
+// Seamlessly bridge window.alert to non-blocking modern in-app toasts
+const _nativeAlert = window.alert;
+window.alert = function(msg) {
+  showToast(msg);
+};
+
+// ============================================================
 // FLEXIBLE DATE PARSER (FIXED)
 // ============================================================
 function parseFlexibleDate(str, isExpiry){
@@ -434,6 +688,32 @@ function parseFlexibleDate(str, isExpiry){
 
   const n = new Date(str);
   return isNaN(n) ? null : n;
+}
+
+// ============================================================
+// CODE MATCHING & MATERIAL NAME RESOLVER
+// ============================================================
+function matchCodes(a, b) {
+  if (!a || !b) return false;
+  const sA = String(a).trim().toLowerCase();
+  const sB = String(b).trim().toLowerCase();
+  if (sA === sB) return true;
+  const cA = sA.replace(/[^a-z0-9]/g, "");
+  const cB = sB.replace(/[^a-z0-9]/g, "");
+  return cA.length > 0 && cA === cB;
+}
+
+function resolveMaterialName(materialCode, bomItem) {
+  if (bomItem && bomItem.materialName && bomItem.materialName.trim()) {
+    return bomItem.materialName.trim();
+  }
+  const foundRM = (state.rawMaterials || []).find(r => matchCodes(r.code, materialCode) && r.name && r.name.trim());
+  if (foundRM && foundRM.name.trim()) return foundRM.name.trim();
+
+  const foundBOM = (state.bom || []).find(b => matchCodes(b.material, materialCode) && b.materialName && b.materialName.trim());
+  if (foundBOM && foundBOM.materialName.trim()) return foundBOM.materialName.trim();
+
+  return "";
 }
 
 // ============================================================
@@ -535,8 +815,9 @@ async function doLogin(){
   }
 }
 
-function doLogout(){
-  if (!confirm("Log out?")) return;
+async function doLogout(){
+  const ok = await showConfirm("Sign Out", "Are you sure you want to log out of AFRAB Operations?", "Log Out", true);
+  if (!ok) return;
   clearAuth();
   state.auth = null;
   state.role = null;
@@ -627,6 +908,25 @@ function showHome(){
     t2.innerHTML = `<div class="icon">🏢</div><div><div class="label">Company Info</div><div class="sub">Edit report header</div></div>`;
     t2.onclick = renderCompanySettings;
     grid.appendChild(t2);
+
+    const t7 = document.createElement("button");
+    t7.className = "module"; t7.style.borderColor = "#ec4899";
+    t7.innerHTML = `<div class="icon">🧹</div><div><div class="label">Clean Duplicates</div><div class="sub">Remove duplicate rows & columns</div></div>`;
+    t7.onclick = async () => {
+      const ok = await showConfirm("Clean Duplicates", "Clean up duplicate columns and remove duplicate rows across all log shards?", "Clean Shards", true);
+      if (!ok) return;
+      setStatus("Cleaning duplicates…");
+      try {
+        const resp = await apiCall("dedupeShards", { token: getToken() });
+        if (!resp || resp.error) { showToast("⚠️ " + ((resp && resp.error) || "Failed"), "error"); setStatus("Failed"); return; }
+        showToast(`Duplicate cleanup complete!\n\nRemoved ${resp.removed || 0} duplicate row(s) and verified unique column headers.`, "success", 5000);
+        setStatus("Cleaned");
+      } catch(e) {
+        showToast("⚠️ " + e.message, "error");
+        setStatus("Failed");
+      }
+    };
+    grid.appendChild(t7);
   }
   showScreen("screen-home");
 }
@@ -729,11 +1029,27 @@ async function syncPending(sheetName, storageKey){
   return { sent: 0, remaining: pending.length };
 }
 async function syncTemplate(tpl){ return syncPending(tpl.sheetName, tpl.storageKey); }
+async function syncWeighingPending(){
+  const pending = getPending(WEIGHING_STORAGE);
+  if (!pending.length) return;
+  const remaining = [];
+  for (const item of pending) {
+    try {
+      item.token = getToken();
+      const resp = await apiCall("weighConfirm", item);
+      if (!resp || !resp.ok) remaining.push(item);
+    } catch(e) {
+      remaining.push(item);
+    }
+  }
+  savePending(WEIGHING_STORAGE, remaining);
+}
 async function autoSyncAll(){
   if (!navigator.onLine) return;
   if (!getAuth()) return;
   for (const key of Object.keys(TEMPLATES)) await syncTemplate(TEMPLATES[key]);
   await syncPending(RECEIPT_SHEET, RECEIPT_STORAGE);
+  await syncWeighingPending();
 }
 function scheduleAutoSync(){ setTimeout(autoSyncAll, 5000); setInterval(autoSyncAll, 120000); }
 
@@ -774,22 +1090,31 @@ async function loadRawMaterials(forceRefresh){
   if (!forceRefresh && state.rawMaterials.length) return state.rawMaterials;
   if (!forceRefresh) {
     const cached = cacheGet("raw_materials");
-    if (cached && Array.isArray(cached)) { state.rawMaterials = cached; return cached; }
+    if (cached && Array.isArray(cached) && cached.length) { state.rawMaterials = cached; return cached; }
   }
   try {
     const rows = await fetchSheet(SHEETS.raw_materials);
     if (!Array.isArray(rows) || !rows.length) return [];
     const sample = rows[0];
-    const kCode = findKey(sample, "material code");
-    const kName = findKey(sample, "material name");
-    const kBatch = findKey(sample, "batch no","batch","lot");
-    const kQC = findKey(sample, "qc");
-    const kMFG = findKey(sample, "mfg","manufactur");
-    const kEXP = findKey(sample, "expir","exp");
-    const kStat = findKey(sample, "status");
+    const kCode = findKey(sample, "material code", "raw material code", "rm code", "item code", "code");
+    const kName = findKey(sample, "material name", "raw material name", "item name", "description", "name");
+    const kBatch = findKey(sample, "batch no", "batch", "lot no", "lot", "batch number");
+    const kQC = findKey(sample, "qc no", "qc number", "qc", "analytical no", "control no");
+    const kMFG = findKey(sample, "mfg date", "mfg", "manufactur", "production date");
+    const kEXP = findKey(sample, "expiry date", "exp date", "expir", "exp");
+    const kStat = findKey(sample, "status", "state");
     state.rawMaterials = rows
       .filter(x => x[kCode] && String(x[kCode]).trim())
-      .map(x => ({ code:String(x[kCode]||"").trim(), name:String(x[kName]||"").trim(), batch:kBatch?String(x[kBatch]||"").trim():"", qc:String(x[kQC]||"").trim(), mfg:String(x[kMFG]||"").trim(), exp:String(x[kEXP]||"").trim(), status:kStat?String(x[kStat]||"").trim():"Active" }));
+      .map((x, idx) => ({
+        _row: idx + 2,
+        code: String(x[kCode]||"").trim(),
+        name: String(x[kName]||"").trim(),
+        batch: kBatch ? String(x[kBatch]||"").trim() : "",
+        qc: kQC ? String(x[kQC]||"").trim() : "",
+        mfg: kMFG ? String(x[kMFG]||"").trim() : "",
+        exp: kEXP ? String(x[kEXP]||"").trim() : "",
+        status: kStat ? String(x[kStat]||"").trim() : "Active"
+      }));
   } catch(e){ state.rawMaterials = []; }
   cacheSet("raw_materials", state.rawMaterials);
   return state.rawMaterials;
@@ -799,15 +1124,24 @@ async function loadBOM(forceRefresh){
   if (!forceRefresh && state.bom.length) return state.bom;
   if (!forceRefresh) {
     const cached = cacheGet("bom");
-    if (cached && Array.isArray(cached)) { state.bom = cached; return cached; }
+    if (cached && Array.isArray(cached) && cached.length) { state.bom = cached; return cached; }
   }
   try {
     const rows = await fetchSheet(SHEETS.bom);
     if (!Array.isArray(rows) || !rows.length) return [];
     const sample = rows[0];
-    const kProd = findKey(sample, "product code");
-    const kMat = findKey(sample, "material code");
-    state.bom = rows.filter(x => x[kProd] && x[kMat]).map(x => ({ product:String(x[kProd]).trim(), material:String(x[kMat]).trim() }));
+    const kProd = findKey(sample, "product code", "drug code", "product", "item code", "code");
+    const kMat = findKey(sample, "material code", "raw material code", "rm code", "material", "ingredient");
+    const kMatName = findKey(sample, "material name", "raw material name", "ingredient name", "material description", "description", "name");
+    const kQty = findKey(sample, "quantity", "qty", "standard qty", "std qty", "batch qty");
+    const kUnit = findKey(sample, "unit", "uom", "measure");
+    state.bom = rows.filter(x => x[kProd] && x[kMat]).map(x => ({
+      product: String(x[kProd]).trim(),
+      material: String(x[kMat]).trim(),
+      materialName: kMatName ? String(x[kMatName] || "").trim() : "",
+      qty: kQty ? String(x[kQty] || "").trim() : "",
+      unit: kUnit ? String(x[kUnit] || "").trim() : ""
+    }));
   } catch(e){ state.bom = []; }
   cacheSet("bom", state.bom);
   return state.bom;
@@ -1368,18 +1702,26 @@ function openRawMaterialEditor(rowNum) {
   };
 }
 
-async function quickStatusFlip(rowNum, newStatus) {
+async function quickStatusFlip(rowNum, newStatus, onDone) {
   try {
     const resp = await apiCall("setMaterialStatus", {
       token: getToken(),
       row: rowNum,
       status: newStatus
     });
-    if (!resp || resp.error) { alert((resp && resp.error) || "Failed"); return; }
+    if (!resp || resp.error) { showToast("⚠️ " + ((resp && resp.error) || "Failed"), "error"); return; }
     cacheClear("raw_materials");
     state.rawMaterials = [];
-    renderRawMaterialsEditor();
-  } catch(err) { alert(err.message); }
+    await loadRawMaterials(true);
+    showToast(`✅ Status set to ${newStatus}`, "success");
+    if (typeof onDone === "function") {
+      onDone();
+    } else if (document.getElementById("rm-list")) {
+      renderRawMaterialsEditor();
+    } else if (state.currentProduct) {
+      showWeighingForProduct(state.currentProduct.code);
+    }
+  } catch(err) { showToast("⚠️ " + err.message, "error"); }
 }
 
 // ============================================================
@@ -1419,14 +1761,15 @@ async function renderBOMManager() {
 async function openBOMForProduct(productCode) {
   document.getElementById("module-title").textContent = "BOM Editor";
   const c = document.getElementById("module-content");
-  const product = state.products.find(p => p.code === productCode);
+  const product = state.products.find(p => matchCodes(p.code, productCode)) || { code: productCode, name: productCode };
   showScreen("screen-module");
   c.innerHTML = `<div class="loading">Loading BOM…</div>`;
 
   try {
     const [bomResp, codesResp] = await Promise.all([
       apiCall("listBOM", { token: getToken(), productCode: productCode }),
-      apiCall("listMaterialCodes", { token: getToken() })
+      apiCall("listMaterialCodes", { token: getToken() }),
+      loadRawMaterials()
     ]);
     if (!bomResp || bomResp.error) { c.innerHTML = `<div class="err-banner">${esc((bomResp && bomResp.error)||"Failed")}</div>`; return; }
     const materials = bomResp.materials || [];
@@ -1447,13 +1790,12 @@ async function openBOMForProduct(productCode) {
       const box = document.getElementById("bom-materials");
       if (!materials.length) { box.innerHTML = `<div class="empty">No materials yet.</div>`; return; }
       box.innerHTML = materials.map(code => {
-        const rec = state.rawMaterials.find(r => r.code === code);
-        const name = rec ? rec.name : "";
+        const name = resolveMaterialName(code);
         return `
           <div class="product-item" style="display:flex;justify-content:space-between;align-items:center">
             <div>
               <div class="code">${esc(code)}</div>
-              <div class="name">${esc(name)}</div>
+              <div class="name">${esc(name || "Raw Material")}</div>
             </div>
             <button class="remove-btn" onclick="removeBOM('${esc(productCode)}','${esc(code)}')">Remove</button>
           </div>`;
@@ -1463,9 +1805,9 @@ async function openBOMForProduct(productCode) {
 
     document.getElementById("bom-add").onclick = async () => {
       const items = availableCodes
-        .filter(c => materials.indexOf(c.code) === -1)
+        .filter(c => !materials.some(m => matchCodes(m, c.code)))
         .map(c => `${c.code} — ${c.name}`);
-      if (!items.length) { alert("No more materials available to add."); return; }
+      if (!items.length) { showToast("No more materials available to add.", "info"); return; }
       const picked = await openPicker("Add Material to BOM", items, false);
       if (!picked) return;
       const code = picked.split(" — ")[0];
@@ -1487,13 +1829,15 @@ async function openBOMForProduct(productCode) {
 }
 
 async function removeBOM(productCode, materialCode) {
-  if (!confirm(`Remove ${materialCode} from this BOM?`)) return;
+  const ok = await showConfirm("Remove Material", `Remove ${materialCode} from this product's Bill of Materials?`, "Remove", true);
+  if (!ok) return;
   try {
     const resp = await apiCall("removeBOMEntry", { token: getToken(), productCode: productCode, materialCode: materialCode });
-    if (!resp || resp.error) { alert((resp && resp.error) || "Failed"); return; }
+    if (!resp || resp.error) { showToast("⚠️ " + ((resp && resp.error) || "Failed"), "error"); return; }
     cacheClear("bom"); state.bom = [];
+    showToast(`✅ Removed ${materialCode}`, "success");
     openBOMForProduct(productCode);
-  } catch(err) { alert(err.message); }
+  } catch(err) { showToast("⚠️ " + err.message, "error"); }
 }
 
 // ============================================================
@@ -1693,9 +2037,9 @@ async function renderWeighingProductPicker(){
   c.innerHTML = `<div class="loading">Loading products & BOM…</div>`;
   try {
     const [products, , bom] = await Promise.all([loadProducts(), loadRawMaterials(), loadBOM()]);
-    const productsWithBOM = new Set(bom.map(x => x.product));
+    const hasBOMCount = products.filter(p => bom.some(b => matchCodes(b.product, p.code))).length;
     c.innerHTML = `
-      <div class="info-banner">${productsWithBOM.size} of ${products.length} products have a BOM.</div>
+      <div class="info-banner">${hasBOMCount} of ${products.length} products have a BOM.</div>
       <input class="search" id="w-search" placeholder="Search product…"/>
       <div id="w-list"></div>`;
     const render = (q="") => {
@@ -1704,7 +2048,7 @@ async function renderWeighingProductPicker(){
       const items = query ? products.filter(x => x.name.toLowerCase().includes(query) || x.code.toLowerCase().includes(query)) : products;
       if (!items.length) { list.innerHTML = `<div class="empty">No products match.</div>`; return; }
       list.innerHTML = items.map(p => {
-        const hasBOM = productsWithBOM.has(p.code);
+        const hasBOM = bom.some(b => matchCodes(b.product, p.code));
         const badge = hasBOM ? `<span style="color:var(--green);font-size:11px">● BOM ready</span>` : `<span style="color:var(--dim);font-size:11px">● no BOM</span>`;
         return `<div class="product-item" onclick="showWeighingForProduct('${esc(p.code)}')">
           <div class="code">${esc(p.code)} &nbsp; ${badge}</div>
@@ -1722,9 +2066,9 @@ async function renderWeighingProductPicker(){
 
 async function showWeighingForProduct(productCode){
   const c = document.getElementById("module-content");
-  const product = state.products.find(p => p.code === productCode);
+  const product = state.products.find(p => matchCodes(p.code, productCode)) || { code: productCode, name: productCode };
   state.currentProduct = product;
-  const bomItems = state.bom.filter(b => b.product === productCode);
+  const bomItems = state.bom.filter(b => matchCodes(b.product, productCode));
   const today = new Date();
 
   let sessionBatch = "";
@@ -1735,11 +2079,16 @@ async function showWeighingForProduct(productCode){
   const renderPage = () => {
     try {
       const materials = bomItems.map(b => {
-        const all = state.rawMaterials.filter(r => r.code === b.material);
-        const enriched = all.map(r => ({ ...r, sheetFinished:(r.status||"").trim().toLowerCase() === "finished" }));
+        const all = state.rawMaterials.filter(r => matchCodes(r.code, b.material));
+        const matName = resolveMaterialName(b.material, b);
+        const enriched = all.map(r => ({
+          ...r,
+          name: r.name || matName,
+          sheetFinished: (r.status||"").trim().toLowerCase() === "finished"
+        }));
         const active = enriched.filter(r => !r.sheetFinished);
         const finishedList = enriched.filter(r => r.sheetFinished);
-        return { materialCode: b.material, active, finishedList, total: all.length };
+        return { materialCode: b.material, bomItem: b, matName: matName || ("Material " + b.material), active, finishedList, all, total: all.length };
       });
 
       function daysUntil(s){ const d = parseFlexibleDate(s, true); if (!d) return null; return Math.floor((d - today)/86400000); }
@@ -1766,7 +2115,7 @@ async function showWeighingForProduct(productCode){
           <div class="entry-row" style="margin-bottom:0"><label>Weighed by (your name)</label>
             <input id="wStaff" value="${esc(sessionStaff)}" placeholder="Your name"/></div>
         </div>
-        <button class="action-btn green" id="wPrintBOM" style="margin-bottom:14px">🖨️ Print BOM</button>`;
+        <button class="action-btn green" id="wPrintBOM" style="margin-bottom:14px">🖨️ Print BOM / BMR</button>`;
 
       if (materials.length === 0){
         html += `<div class="info-banner"><b>No BOM on file — you can still log this batch.</b><br>Enter batch no, batch size, and your name above, then tap Confirm.</div>`;
@@ -1783,22 +2132,95 @@ async function showWeighingForProduct(productCode){
       }
 
       let tickedCount = 0;
-      materials.forEach(m => { m.active.forEach(r => { const key = m.materialCode + "|" + r.qc + "|" + r.batch; if (ticked[key]) tickedCount++; }); });
+      let totalItems = materials.length;
+      materials.forEach(m => {
+        let isItemTicked = false;
+        if (m.active.length > 0) {
+          m.active.forEach(r => {
+            const key = m.materialCode + "|" + r.qc + "|" + r.batch;
+            if (ticked[key]) isItemTicked = true;
+          });
+        } else if (m.finishedList.length > 0) {
+          const key = m.materialCode + "|" + m.finishedList[0].qc + "|" + m.finishedList[0].batch;
+          if (ticked[key]) isItemTicked = true;
+        } else {
+          const key = m.materialCode + "|(pending)|(pending)";
+          if (ticked[key]) isItemTicked = true;
+        }
+        if (isItemTicked) tickedCount++;
+      });
+      const pct = totalItems > 0 ? Math.round((tickedCount / totalItems) * 100) : 0;
+      const allDone = totalItems > 0 && tickedCount >= totalItems;
 
-      html += `<div style="font-size:12px;color:var(--dim);margin-bottom:8px">Materials needed — tap the circle ✓ after you weigh each one. ${tickedCount > 0 ? `<b style="color:var(--green)">${tickedCount} ticked</b>` : ""}</div>`;
+      html += `
+        <div class="weigh-progress-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px">
+            <span style="font-weight:600;color:var(--text)">Weighing Verification</span>
+            <span style="font-size:12px;font-weight:700;color:${allDone ? 'var(--green)' : 'var(--accent2)'}">${tickedCount} of ${totalItems} ingredients verified (${pct}%)</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width:${pct}%;${allDone ? 'background:linear-gradient(90deg, #10b981, #059669);box-shadow:0 0 12px var(--green-glow);' : ''}"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11px;color:var(--dim)">
+            <span>${allDone ? '🎉 All materials verified' : 'Tap the circle ✓ after weighing each item'}</span>
+            ${tickedCount > 0 && !allDone ? `<span style="color:var(--orange)">${totalItems - tickedCount} remaining</span>` : ''}
+          </div>
+        </div>`;
 
       materials.forEach((m, idx) => {
-        const totalActive = m.active.length;
+        const activeCount = m.active.length;
         html += `<div style="margin-bottom:14px">
           <div style="color:var(--dim);font-size:11px;font-family:monospace;margin-bottom:4px">
-            MATERIAL ${idx+1} of ${materials.length}${totalActive > 1 ? ` — ${totalActive} active batches` : ""}
+            MATERIAL ${idx+1} of ${materials.length}${activeCount > 1 ? ` — ${activeCount} active batches` : ""}
           </div>`;
         if (m.active.length === 0 && m.finishedList.length === 0) {
-          html += `<div class="material-card expired"><div class="mat-code">${esc(m.materialCode)}</div>
-            <div class="mat-name">Not in Raw Materials sheet</div></div>`;
+          const key = m.materialCode + "|(pending)|(pending)";
+          const isTicked = !!ticked[key];
+          html += `
+            <div class="material-card warn ${isTicked?'ticked':''}">
+              <div class="mat-row">
+                <span class="mat-code">${esc(m.materialCode)}</span>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="alert-pill warn">No batches in store</span>
+                  <button class="tick-btn ${isTicked?'on':''}" data-tick="${esc(key)}" title="Tick if physically verified">${isTicked?'✓':''}</button>
+                </div>
+              </div>
+              <div class="mat-name">${esc(m.matName || "Raw Material")}</div>
+              <div class="mat-detail">
+                <span class="mat-label">Formula Qty:</span><span class="mat-value">${esc(m.bomItem && m.bomItem.qty ? m.bomItem.qty + ' ' + (m.bomItem.unit||'') : 'In formulation')}</span>
+                <span class="mat-label">Store Status:</span><span class="mat-value" style="color:var(--orange)">Awaiting batch receipt / QC entry</span>
+              </div>
+              <div style="margin-top:10px;display:flex;gap:8px">
+                <button class="edit-btn" onclick="openAddBatchModal('${esc(m.materialCode)}','${esc(m.matName)}')">+ Add Batch Details</button>
+              </div>
+            </div>`;
         } else if (m.active.length === 0) {
-          html += `<div class="material-card done"><div class="mat-code">${esc(m.materialCode)}</div>
-            <div class="mat-name">✓ All batches finished (${m.finishedList.length})</div></div>`;
+          const firstFin = m.finishedList[0];
+          const key = m.materialCode + "|" + (firstFin.qc||"") + "|" + (firstFin.batch||"");
+          const isTicked = !!ticked[key];
+          html += `
+            <div class="material-card ${isTicked?'ticked':''}" style="border-left-color:var(--dim);background:rgba(255,255,255,0.02)">
+              <div class="mat-row">
+                <span class="mat-code">${esc(m.materialCode)}</span>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="alert-pill expired">All ${m.finishedList.length} batch(es) finished</span>
+                  <button class="tick-btn ${isTicked?'on':''}" data-tick="${esc(key)}" title="Tick if using remaining stock">${isTicked?'✓':''}</button>
+                </div>
+              </div>
+              <div class="mat-name">${esc(m.matName)}</div>
+              <div class="mat-detail">
+                <span class="mat-label">Last Batch:</span><span class="mat-value">${esc(firstFin.batch || "—")}</span>
+                <span class="mat-label">QC No:</span><span class="mat-value">${esc(firstFin.qc || "—")}</span>
+                <span class="mat-label">MFG Date:</span><span class="mat-value">${esc(firstFin.mfg || "—")}</span>
+                <span class="mat-label">Expiry:</span><span class="mat-value">${esc(firstFin.exp || "—")}</span>
+                ${m.bomItem && m.bomItem.qty ? `<span class="mat-label">Formula Qty:</span><span class="mat-value">${esc(m.bomItem.qty)} ${esc(m.bomItem.unit||'')}</span>` : ''}
+              </div>
+              <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+                <button class="unmark-btn" onclick="quickStatusFlip(${firstFin._row || 0}, 'active', () => showWeighingForProduct('${esc(productCode)}'))">Re-activate Batch</button>
+                <button class="edit-btn" onclick="editWeighingMaterial('${esc(m.materialCode)}','${esc(firstFin.batch)}','${esc(firstFin.qc)}')">✏️ Edit</button>
+                <button class="edit-btn" onclick="openAddBatchModal('${esc(m.materialCode)}','${esc(m.matName)}')">+ Add New Batch</button>
+              </div>
+            </div>`;
         } else {
           m.active.forEach((rec, idx2) => {
             const days = daysUntil(rec.exp);
@@ -1806,7 +2228,7 @@ async function showWeighingForProduct(productCode){
             const safeCode = esc(rec.code), safeQc = esc(rec.qc||""), safeBatch = esc(rec.batch||"");
             const key = m.materialCode + "|" + (rec.qc||"") + "|" + (rec.batch||"");
             const isTicked = !!ticked[key];
-            const batchLabel = totalActive > 1 ? `<div style="font-size:10px;color:var(--accent2);margin-bottom:6px">Batch ${idx2+1} of ${totalActive}</div>` : "";
+            const batchLabel = activeCount > 1 ? `<div style="font-size:10px;color:var(--accent2);margin-bottom:6px">Batch ${idx2+1} of ${activeCount}</div>` : "";
             html += `<div class="material-card ${st.cls} ${isTicked?'ticked':''}">
               ${batchLabel}
               <div class="mat-row">
@@ -1816,12 +2238,13 @@ async function showWeighingForProduct(productCode){
                   <button class="tick-btn ${isTicked?'on':''}" data-tick="${esc(key)}">${isTicked?'✓':''}</button>
                 </div>
               </div>
-              <div class="mat-name">${esc(rec.name)}</div>
+              <div class="mat-name">${esc(rec.name || m.matName)}</div>
               <div class="mat-detail">
                 <span class="mat-label">Batch No:</span><span class="mat-value">${safeBatch||"—"}</span>
                 <span class="mat-label">QC No:</span><span class="mat-value">${safeQc||"—"}</span>
                 <span class="mat-label">MFG Date:</span><span class="mat-value">${esc(rec.mfg||"—")}</span>
                 <span class="mat-label">Expiry:</span><span class="mat-value">${esc(rec.exp||"—")}</span>
+                ${m.bomItem && m.bomItem.qty ? `<span class="mat-label">Formula Qty:</span><span class="mat-value">${esc(m.bomItem.qty)} ${esc(m.bomItem.unit||'')}</span>` : ''}
               </div>
               <button class="edit-btn" onclick="editWeighingMaterial('${safeCode}','${safeBatch}','${safeQc}')">✏️ Edit</button>
             </div>`;
@@ -1831,7 +2254,9 @@ async function showWeighingForProduct(productCode){
       });
 
       html += `<div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border)">
-          <button class="action-btn green" id="wConfirm" style="width:100%">✅ Confirm Weighing Session</button>
+          <button class="action-btn green" id="wConfirm" style="width:100%;${allDone ? 'box-shadow:0 0 18px var(--green-glow);filter:brightness(1.05);' : ''}">
+            ${allDone ? '✅ Confirm Weighing Session (All Verified)' : '✅ Confirm Weighing Session'}
+          </button>
         </div>`;
 
       c.innerHTML = html;
@@ -1851,10 +2276,19 @@ async function showWeighingForProduct(productCode){
       c.querySelector("#wConfirm").onclick = async () => {
         const tickedMaterials = [];
         materials.forEach(m => {
-          m.active.forEach(r => {
-            const key = m.materialCode + "|" + (r.qc||"") + "|" + (r.batch||"");
-            if (ticked[key]) tickedMaterials.push({ code:r.code, qc:r.qc||"", batch:r.batch||"" });
-          });
+          if (m.active.length > 0) {
+            m.active.forEach(r => {
+              const key = m.materialCode + "|" + (r.qc||"") + "|" + (r.batch||"");
+              if (ticked[key]) tickedMaterials.push({ code: r.code, name: r.name || m.matName, qc: r.qc||"", batch: r.batch||"" });
+            });
+          } else if (m.finishedList.length > 0) {
+            const f = m.finishedList[0];
+            const key = m.materialCode + "|" + (f.qc||"") + "|" + (f.batch||"");
+            if (ticked[key]) tickedMaterials.push({ code: f.code || m.materialCode, name: f.name || m.matName, qc: f.qc||"", batch: f.batch||"" });
+          } else {
+            const key = m.materialCode + "|(pending)|(pending)";
+            if (ticked[key]) tickedMaterials.push({ code: m.materialCode, name: m.matName, qc: "(pending)", batch: "(pending)" });
+          }
         });
         confirmWeigh({ product, sessionBatch, sessionBatchSize, sessionStaff, tickedMaterials });
       };
@@ -1867,17 +2301,98 @@ async function showWeighingForProduct(productCode){
   renderPage();
 }
 
+function openAddBatchModal(materialCode, materialName) {
+  const overlay = document.createElement("div");
+  overlay.className = "modal-bg";
+  const panel = document.createElement("div");
+  panel.className = "modal-panel";
+  panel.innerHTML = `
+    <h3>+ Add Batch Details</h3>
+    <div style="font-family:monospace;font-size:12px;color:var(--dim-light);margin-bottom:2px">${esc(materialCode)}</div>
+    <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:14px">${esc(materialName || "Raw Material")}</div>
+    <label class="field-label">Batch No *</label>
+    <input class="field" id="new-batch" placeholder="e.g. 26001 or B-101"/>
+    <label class="field-label">QC No</label>
+    <input class="field" id="new-qc" placeholder="e.g. QC-2026-05"/>
+    <label class="field-label">MFG Date</label>
+    <input class="field" id="new-mfg" placeholder="e.g. 05/25 or 2025-05-15"/>
+    <label class="field-label">Expiry Date</label>
+    <input class="field" id="new-exp" placeholder="e.g. 05/28 or June 2028"/>
+    <div style="margin-top:16px;display:flex;gap:10px">
+      <button class="action-btn alt" id="new-cancel" style="flex:1">Cancel</button>
+      <button class="action-btn green" id="new-save" style="flex:1">Save Batch</button>
+    </div>`;
+  overlay.appendChild(panel);
+  document.body.appendChild(overlay);
+
+  panel.querySelector("#new-cancel").onclick = () => overlay.remove();
+  panel.querySelector("#new-save").onclick = async () => {
+    const batchNo = panel.querySelector("#new-batch").value.trim();
+    const qcNo = panel.querySelector("#new-qc").value.trim();
+    const mfg = panel.querySelector("#new-mfg").value.trim();
+    const exp = panel.querySelector("#new-exp").value.trim();
+    if (!batchNo) { showToast("Enter a batch number", "error"); return; }
+    try {
+      const resp = await apiCall("addRawMaterial", {
+        token: getToken(),
+        code: materialCode,
+        name: materialName || materialCode,
+        batch: batchNo,
+        qc: qcNo,
+        mfg: mfg,
+        exp: exp,
+        status: "active"
+      });
+      if (!resp || resp.error) {
+        await apiCall("append", {
+          token: getToken(),
+          sheet: "raw_materials",
+          rows: JSON.stringify([{
+            "Material Code": materialCode,
+            "Material Name": materialName || materialCode,
+            "Batch No": batchNo,
+            "QC No": qcNo,
+            "MFG Date": mfg,
+            "Expiry Date": exp,
+            "Status": "active"
+          }])
+        });
+      }
+      overlay.remove();
+      cacheClear("raw_materials");
+      state.rawMaterials = [];
+      await loadRawMaterials(true);
+      showToast("✅ Batch saved to raw materials", "success");
+      if (state.currentProduct) {
+        showWeighingForProduct(state.currentProduct.code);
+      }
+    } catch(err) {
+      showToast("⚠️ " + err.message, "error");
+    }
+  };
+}
+
 function editWeighingMaterial(code, batch, qc) {
   apiCall("listRawMaterialsAdmin", { token: getToken() }).then(resp => {
-    if (!resp || resp.error) { alert((resp && resp.error) || "Failed"); return; }
-    const hit = (resp.rows || []).find(r =>
-      String(r["Material Code"]||"") === code &&
-      String(r["Batch No"]||"") === String(batch||"") &&
-      String(r["QC No"]||"") === String(qc||"")
+    if (!resp || resp.error) { showToast("⚠️ " + ((resp && resp.error) || "Failed"), "error"); return; }
+    const rows = resp.rows || [];
+    let hit = rows.find(r =>
+      matchCodes(r["Material Code"], code) &&
+      String(r["Batch No"]||"").trim() === String(batch||"").trim() &&
+      String(r["QC No"]||"").trim() === String(qc||"").trim()
     );
-    if (!hit) { alert("Material row not found"); return; }
+    if (!hit) {
+      hit = rows.find(r => matchCodes(r["Material Code"], code) && String(r["Batch No"]||"").trim() === String(batch||"").trim());
+    }
+    if (!hit) {
+      hit = rows.find(r => matchCodes(r["Material Code"], code));
+    }
+    if (!hit) {
+      openAddBatchModal(code, resolveMaterialName(code));
+      return;
+    }
     openRawMaterialEditorOnWeighing(hit._row, hit);
-  }).catch(err => alert(err.message));
+  }).catch(err => showToast("⚠️ " + err.message, "error"));
 }
 
 function openRawMaterialEditorOnWeighing(rowNum, rec) {
@@ -1900,9 +2415,9 @@ function openRawMaterialEditorOnWeighing(rowNum, rec) {
       <option value="active"${String(rec["Status"]||"").toLowerCase()==="active"?" selected":""}>Active</option>
       <option value="finished"${String(rec["Status"]||"").toLowerCase()==="finished"?" selected":""}>Finished</option>
     </select>
-    <div style="margin-top:16px">
-      <button class="action-btn green" id="rm-save">Save</button>
-      <button class="action-btn alt" id="rm-cancel">Cancel</button>
+    <div style="margin-top:16px;display:flex;gap:10px">
+      <button class="action-btn alt" id="rm-cancel" style="flex:1">Cancel</button>
+      <button class="action-btn green" id="rm-save" style="flex:1">Save</button>
     </div>`;
   overlay.appendChild(panel);
   document.body.appendChild(overlay);
@@ -1919,12 +2434,14 @@ function openRawMaterialEditorOnWeighing(rowNum, rec) {
         exp: panel.querySelector("#rm-exp").value.trim(),
         status: panel.querySelector("#rm-status").value
       });
-      if (!resp || resp.error) { alert((resp && resp.error) || "Failed"); return; }
+      if (!resp || resp.error) { showToast("⚠️ " + ((resp && resp.error) || "Failed"), "error"); return; }
       overlay.remove();
       cacheClear("raw_materials");
       state.rawMaterials = [];
+      await loadRawMaterials(true);
+      showToast("✅ Material updated", "success");
       if (state.currentProduct) showWeighingForProduct(state.currentProduct.code);
-    } catch(err) { alert(err.message); }
+    } catch(err) { showToast("⚠️ " + err.message, "error"); }
   };
 }
 
@@ -1940,13 +2457,13 @@ async function confirmWeigh({ product, sessionBatch, sessionBatchSize, sessionSt
 
   const enriched = (tickedMaterials || []).map(m => {
     const rec = state.rawMaterials.find(r =>
-      r.code === m.code &&
+      matchCodes(r.code, m.code) &&
       String(r.qc||"") === String(m.qc||"") &&
       String(r.batch||"") === String(m.batch||"")
     );
     return {
       code: m.code,
-      name: rec ? rec.name : "",
+      name: (rec && rec.name) || m.name || resolveMaterialName(m.code),
       batch: m.batch || "",
       qc: m.qc || "",
       mfg: rec ? rec.mfg : "",
@@ -1954,61 +2471,124 @@ async function confirmWeigh({ product, sessionBatch, sessionBatchSize, sessionSt
     };
   });
 
+  const payload = {
+    token: getToken(),
+    date: todayString(),
+    productCode: (product && product.code) || "",
+    productName: (product && product.name) || "",
+    batchNo: bn,
+    batchSize: bs,
+    weighedBy: who,
+    materials: JSON.stringify(enriched)
+  };
+
   setStatus("Sending…");
   try {
-    const resp = await apiCall("weighConfirm", {
-      token: getToken(),
-      date: todayString(),
-      productCode: product.code,
-      productName: product.name,
-      batchNo: bn,
-      batchSize: bs,
-      weighedBy: who,
-      materials: JSON.stringify(enriched)
-    });
+    const resp = await apiCall("weighConfirm", payload);
     if (!resp || resp.error) {
-      alert("⚠️ " + ((resp && resp.error) || "Failed"));
-      setStatus("Send failed");
+      const pending = getPending(WEIGHING_STORAGE);
+      pending.push(payload);
+      savePending(WEIGHING_STORAGE, pending);
+      showToast("⚠️ Connection issue: Saved locally on phone. Will auto-sync when online.", "error", 5000);
+      setStatus("Saved locally");
+      cacheClear("raw_materials");
+      state.rawMaterials = [];
+      renderWeighingProductPicker();
       return;
     }
-    alert(`✅ Weighing logged.\n\nBatch ${bn}\nBatch Size ${bs}\n${enriched.length} material(s)\nWeighed by ${who}`);
+    showToast(`✅ Weighing logged!\nBatch ${bn} (${enriched.length} materials)`, "success", 5000);
     cacheClear("raw_materials");
     state.rawMaterials = [];
     renderWeighingProductPicker();
   } catch(err) {
-    alert("⚠️ " + err.message);
-    setStatus("Send failed");
+    const pending = getPending(WEIGHING_STORAGE);
+    pending.push(payload);
+    savePending(WEIGHING_STORAGE, pending);
+    showToast("⚠️ Network offline: Saved locally on phone. Will auto-sync when restored.", "error", 5000);
+    setStatus("Saved locally");
+    cacheClear("raw_materials");
+    state.rawMaterials = [];
+    renderWeighingProductPicker();
   }
 }
 
 // ============================================================
-// PRINT BOM
+// PRINT BOM / BMR
 // ============================================================
 function printBOM(productCode){
-  const product = state.products.find(p => p.code === productCode);
-  const bomItems = state.bom.filter(b => b.product === productCode);
+  const product = state.products.find(p => matchCodes(p.code, productCode)) || { code: productCode, name: productCode };
+  const bomItems = state.bom.filter(b => matchCodes(b.product, productCode));
   const co = getCompany();
   const today = new Date();
   const dateStr = today.toISOString().slice(0,10);
   const timeStr = today.toTimeString().slice(0,5);
   const rows = [];
+
   bomItems.forEach((b, idx) => {
-    const all = state.rawMaterials.filter(r => r.code === b.material);
+    const all = state.rawMaterials.filter(r => matchCodes(r.code, b.material));
+    const matName = resolveMaterialName(b.material, b);
     const active = all.filter(r => {
       const s = (r.status||"").toLowerCase();
       return s !== "finished" && s !== "expired";
     });
-    if (active.length === 0) rows.push({ n:idx+1, code:b.material, name:"(no active batch)", batch:"—", qc:"—", mfg:"—", exp:"—" });
-    else active.forEach(r => rows.push({ n:idx+1, code:r.code, name:r.name, batch:r.batch||"—", qc:r.qc||"—", mfg:r.mfg||"—", exp:r.exp||"—" }));
+    if (active.length === 0) {
+      if (all.length > 0) {
+        const last = all[all.length - 1];
+        rows.push({
+          n: idx + 1,
+          code: b.material,
+          name: matName,
+          qty: b.qty ? b.qty + ' ' + (b.unit||'') : '—',
+          batch: (last.batch || "—") + " (finished)",
+          qc: last.qc || "—",
+          mfg: last.mfg || "—",
+          exp: last.exp || "—"
+        });
+      } else {
+        rows.push({
+          n: idx + 1,
+          code: b.material,
+          name: matName,
+          qty: b.qty ? b.qty + ' ' + (b.unit||'') : '—',
+          batch: "(Store depleted)",
+          qc: "—",
+          mfg: "—",
+          exp: "—"
+        });
+      }
+    } else {
+      active.forEach(r => rows.push({
+        n: idx + 1,
+        code: r.code || b.material,
+        name: r.name || matName,
+        qty: b.qty ? b.qty + ' ' + (b.unit||'') : '—',
+        batch: r.batch || "—",
+        qc: r.qc || "—",
+        mfg: r.mfg || "—",
+        exp: r.exp || "—"
+      }));
+    }
   });
-  const tableRows = rows.map(r => `<tr><td>${r.n}</td><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.batch)}</td><td>${esc(r.qc)}</td><td>${esc(r.mfg)}</td><td>${esc(r.exp)}</td></tr>`).join("");
+
+  const tableRows = rows.map(r => `
+    <tr>
+      <td>${r.n}</td>
+      <td>${esc(r.code)}</td>
+      <td>${esc(r.name)}</td>
+      <td>${esc(r.qty)}</td>
+      <td>${esc(r.batch)}</td>
+      <td>${esc(r.qc)}</td>
+      <td>${esc(r.mfg)}</td>
+      <td>${esc(r.exp)}</td>
+    </tr>`).join("");
+
   document.getElementById("print-area").innerHTML = `
     <div class="print-header">
       <img src="https://cdn.brandfetch.io/iduO5hv2yD/w/301/h/66/theme/light/logo.png?c=1bxid64Mup7aczewSAYMX&t=1781515577466" alt="Afrab Chem"/>
       <div><h1>${esc(co.name)}</h1>
       <div class="addr">${esc(co.address)}<br>${co.phone?"Phone: "+esc(co.phone):""}${co.email?" &nbsp;|&nbsp; Email: "+esc(co.email):""}</div></div>
     </div>
-    <div class="print-title">Bill of Materials</div>
+    <div class="print-title">Batch Manufacturing Record (BMR) · Bill of Materials</div>
     <div class="print-meta">
       <div><b>Product:</b> ${esc(product.name)}</div>
       <div><b>Product Code:</b> ${esc(product.code)}</div>
@@ -2016,10 +2596,10 @@ function printBOM(productCode){
       <div><b>Total Materials:</b> ${rows.length}</div>
     </div>
     <table class="print-table">
-      <thead><tr><th>#</th><th>Code</th><th>Material Name</th><th>Batch No</th><th>QC No</th><th>MFG Date</th><th>Expiry Date</th></tr></thead>
+      <thead><tr><th>#</th><th>Code</th><th>Material Name</th><th>Formula Qty</th><th>Batch No</th><th>QC No</th><th>MFG Date</th><th>Expiry Date</th></tr></thead>
       <tbody>${tableRows}</tbody>
     </table>
-    <div class="print-sign"><div>Prepared by</div><div>Checked by</div></div>`;
+    <div class="print-sign"><div>Prepared by (Weighing Supervisor)</div><div>Checked by (QA / Production Manager)</div></div>`;
   setTimeout(() => window.print(), 100);
 }
 
@@ -2459,6 +3039,15 @@ document.addEventListener("DOMContentLoaded", () => {
   if (pass) pass.addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
   if (user) user.addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("li-pass").focus(); });
 });
+
+// ============================================================
+// SERVICE WORKER REGISTRATION (OFFLINE PWA)
+// ============================================================
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
 
 init();
 </script>

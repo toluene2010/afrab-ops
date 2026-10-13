@@ -4,7 +4,7 @@
 // or Sheets endpoints. Bump CACHE_VERSION whenever you push index.html.
 // ============================================================
 
-const CACHE_VERSION = "afrab-v1";   // <-- bump this on every deploy of index.html
+const CACHE_VERSION = "afrab-v3";   // <-- bump this on every deploy of index.html
 
 const STATIC_ASSETS = [
   "./",
@@ -51,12 +51,13 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Ignore URLs with query strings (?v=1 etc.) — always fetch fresh for those
-  if (url.search) return;
+  // Allow app shell navigation queries (e.g. ?v=1 from manifest start_url)
+  const isAppShell = url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
+  if (url.search && !isAppShell) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_VERSION);
-    const cached = await cache.match(req);
+    const cached = await cache.match(req, { ignoreSearch: isAppShell });
     if (cached) {
       // Serve cached, then refresh in background (stale-while-revalidate)
       event.waitUntil(
