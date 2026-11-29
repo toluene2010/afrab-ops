@@ -1916,6 +1916,8 @@ function renderReports() {
   let anchor = today;
   let email = getReportsEmail();
   let fullDetail = false;
+  let lastPreviewSignature = "";
+  const reportSignature = () => JSON.stringify({period:period, date:anchor, full:fullDetail, sections:sections.slice().sort()});
   let sections = getReportsSections() || REPORT_SECTIONS.filter(s => s.def).map(s => s.id);
 
   const sectionsHtml = REPORT_SECTIONS.map(s => `
@@ -1927,7 +1929,7 @@ function renderReports() {
     </div>`).join("");
 
   c.innerHTML = `
-    <div class="info-banner">Generate and email a GM report. Choose period, date, recipient, and which sections to include.</div>
+    <div class="info-banner">Prepare an executive management report. Generate and inspect the actual PDF preview before sending it to the General Manager.</div>
 
     <h2>Period</h2>
     <div class="report-grid">
@@ -1960,10 +1962,10 @@ function renderReports() {
       </label>
     </div>
 
-    <h2>Preview</h2>
-    <div id="rp-preview"><div class="empty">Tap Preview to see what will be sent.</div></div>
+    <h2>Executive PDF Preview</h2>
+    <div id="rp-preview"><div class="empty">Select the reporting period and sections, then tap Preview PDF. The actual PDF will appear here before you send it.</div></div>
 
-    <button class="action-btn" id="rp-preview-btn">Preview</button>
+    <button class="action-btn" id="rp-preview-btn">📄 Generate PDF Preview</button>
     <button class="action-btn green" id="rp-send-btn">📤 Send to GM</button>
     <div id="rp-msg"></div>
   `;
@@ -1996,38 +1998,49 @@ function renderReports() {
   const preview = async () => {
     const box = document.getElementById("rp-preview");
     if (!sections.length) { box.innerHTML = `<div class="err-banner">Pick at least one section.</div>`; return; }
-    box.innerHTML = `<div class="loading">Building preview…</div>`;
+    box.innerHTML = `<div class="loading">Preparing the executive report PDF…</div>`;
     try {
       const resp = await apiCall("gmReportPreview", {
         token: getToken(),
         period: period,
         date: anchor,
+        full: fullDetail ? "1" : "0",
         sections: sections.join(",")
       });
       if (!resp || resp.error) {
         box.innerHTML = `<div class="err-banner">${esc((resp && resp.error) || "Failed")}</div>`;
         return;
       }
+      if (!resp.pdfBase64) {
+        box.innerHTML = `<div class="err-banner">The server returned report figures but no PDF preview. Please contact the administrator.</div>`;
+        return;
+      }
       const s = resp.summary || {};
+      const ex = resp.executive || {};
       box.innerHTML = `
-        <div class="stat-grid">
-          <div class="stat-card accent"><div class="stat-label">Batches</div><div class="stat-value">${s.batches || 0}</div></div>
-          <div class="stat-card green"><div class="stat-label">Output</div><div class="stat-value">${(s.output || 0).toLocaleString()}</div></div>
-          <div class="stat-card orange"><div class="stat-label">Downtime</div><div class="stat-value">${(s.downtimeHours || 0).toFixed(2)} h</div></div>
-          <div class="stat-card purple"><div class="stat-label">Weighing</div><div class="stat-value">${s.weighings || 0}</div></div>
+        <div class="entry-card" style="margin-bottom:12px">
+          <div style="font-weight:800;font-size:15px;margin-bottom:6px">AFRAB CHEM LIMITED — ${esc(resp.periodLabel || "")} Executive Report</div>
+          <div style="font-size:12px;color:var(--dim);margin-bottom:10px">${esc(resp.from || "")} to ${esc(resp.to || "")}</div>
+          <div class="stat-grid">
+            <div class="stat-card accent"><div class="stat-label">Production batches</div><div class="stat-value">${s.batches || 0}</div></div>
+            <div class="stat-card green"><div class="stat-label">Recorded output</div><div class="stat-value">${(s.output || 0).toLocaleString()}</div></div>
+            <div class="stat-card orange"><div class="stat-label">Downtime</div><div class="stat-value">${(s.downtimeHours || 0).toFixed(2)} h</div></div>
+            <div class="stat-card purple"><div class="stat-label">Receipts</div><div class="stat-value">${s.receipts || 0}</div></div>
+          </div>
+          <div style="font-weight:700;margin:12px 0 5px">Management assessment</div>
+          <div style="font-size:13px;line-height:1.55">${esc(ex.assessment || "Assessment unavailable")}</div>
+          ${(ex.observations || []).length ? `<div style="font-weight:700;margin:12px 0 5px">Key observations</div><ul style="margin:0;padding-left:20px;line-height:1.5">${ex.observations.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>` : ""}
         </div>
-        <div class="list-card">
-          <div class="list-row"><span class="name">Period</span><span class="num">${esc(resp.periodLabel || "")}</span></div>
-          <div class="list-row"><span class="name">From</span><span class="num">${esc(resp.from || "")}</span></div>
-          <div class="list-row"><span class="name">To</span><span class="num">${esc(resp.to || "")}</span></div>
-          <div class="list-row"><span class="name">Receipts</span><span class="num">${s.receipts || 0}</span></div>
-          <div class="list-row"><span class="name">Filling entries</span><span class="num">${s.fillings || 0}</span></div>
-          <div class="list-row"><span class="name">Packing entries</span><span class="num">${s.packings || 0}</span></div>
-          <div class="list-row"><span class="name">Expiring materials</span><span class="num">${s.expiringCount || 0}</span></div>
-        </div>
-        <div style="color:var(--dim);font-size:12px;margin-top:8px">
-          Sections included: ${sections.join(", ")}
-        </div>`;
+        <div style="font-weight:800;margin:12px 0 8px">Actual PDF — ${esc(resp.pdfName || "Report.pdf")}</div>
+        <div id="rp-pdf-frame-wrap" style="border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#e5e7eb"></div>
+        <div style="font-size:12px;color:var(--dim);margin-top:8px">This is the generated PDF attachment, not a separate summary approximation. Review every page before sending.</div>`;
+      lastPreviewSignature = reportSignature();
+      const wrap = box.querySelector("#rp-pdf-frame-wrap");
+      const frame = document.createElement("iframe");
+      frame.title = "Actual AFRAB GM report PDF preview";
+      frame.style.cssText = "display:block;width:100%;height:720px;border:0;background:#fff";
+      frame.src = "data:application/pdf;base64," + resp.pdfBase64;
+      wrap.appendChild(frame);
     } catch(err) {
       box.innerHTML = `<div class="err-banner">${esc(err.message)}</div>`;
     }
@@ -2037,6 +2050,10 @@ function renderReports() {
 
   c.querySelector("#rp-send-btn").onclick = async () => {
     const msg = document.getElementById("rp-msg");
+    if (!lastPreviewSignature || lastPreviewSignature !== reportSignature()) {
+      alert("Please generate or refresh the PDF preview for the current reporting period and selected sections before sending.");
+      return;
+    }
     if (!email || email.indexOf("@") === -1) { alert("Enter a valid email"); return; }
     if (!sections.length) { alert("Pick at least one section"); return; }
     setReportsEmail(email);

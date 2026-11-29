@@ -1,0 +1,22 @@
+GM EXECUTIVE REPORT UPDATE — SOURCE STATUS
+
+Implemented in source:
+- Executive management brief and narrative assessment.
+- KPI scorecard and management observations/follow-up.
+- Reporting limitation statement to avoid unsupported performance claims.
+- Actual PDF preview embedded in the Reports screen before email sending.
+- Same executive PDF builder used for preview and email delivery.
+- Service worker cache version advanced to v8.
+
+Validation:
+- Code.gs syntax check passed.
+- index.html inline JavaScript syntax check passed.
+- sw.js syntax check passed.
+
+Not verified here:
+- Live Apps Script execution and PDF export authorization.
+- Actual embedded PDF rendering on the user's browser/device.
+- Live Gmail delivery and recipient attachment match.
+- Temporary-sheet cleanup on the live spreadsheet.
+
+Deploy Code.gs, index.html and sw.js together. Keep manifest.json and icons unchanged.
