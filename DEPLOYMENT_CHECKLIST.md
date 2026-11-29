@@ -1,34 +1,38 @@
-# AFRAB Operations deployment checklist
+# AFRAB Operations — Deployment and Regression Checklist
 
 ## Before deployment
-- [ ] Back up the active spreadsheet.
-- [ ] Back up the Apps Script project.
-- [ ] Confirm the current deployment URL and hosting path.
-- [ ] Review the supplied Code.gs privately; do not publish it in a public repository because the source contains an embedded authentication secret.
+- [ ] Make a full copy of the live spreadsheet.
+- [ ] Export/backup the current Apps Script project and PWA repository.
+- [ ] Compare the uploaded source with the deployed source and preserve any
+      live fixes made after the upload.
+- [ ] Review embedded authentication credentials. Rotate the token secret
+      through a planned coordinated change; do not rotate it independently of
+      token validation or existing sessions.
 
-## Apps Script
-- [ ] Replace backend source with `Code.gs`.
-- [ ] Save and resolve any Apps Script editor errors.
-- [ ] Update the existing deployment to a new version; do not create a replacement URL.
-- [ ] Authorize required scopes when prompted.
+## Deploy
+- [ ] Replace Code.gs in the existing Apps Script project.
+- [ ] Deploy a new version of the EXISTING Web App deployment; retain its URL.
+- [ ] Publish index.html, sw.js, manifest.json and the supplied icons to the
+      existing PWA hosting repository.
+- [ ] Verify the service worker update prompt and cache version.
 
-## PWA hosting
-- [ ] Upload `index.html`, `sw.js`, `manifest.json`, `icon-192.png`, and `icon-512.png` to the existing app location.
-- [ ] Preserve filenames and relative paths.
-- [ ] Confirm manifest and icon URLs return successfully.
-- [ ] Open the app, accept the update prompt, and verify the new service worker controls the page.
-
-## Functional tests
-- [ ] Login and role permissions.
-- [ ] Production batch entry and annual register selection.
-- [ ] Receipt save and production reconciliation.
-- [ ] Filling, packing, shrinkwrap, coding and weighing entry.
+## Regression tests
+- [ ] Login, roles and permissions.
+- [ ] Production register: existing-year read/write and next-year register
+      creation in a test copy.
+- [ ] Receipt saving, discrepancy review and production reconciliation.
+- [ ] Filling: Batch Size is saved; downtime is normalized as HH:MM:SS.
+- [ ] Packing, shrinkwrap, coding and weighing data entry.
 - [ ] Shrinkwrap Dashboard and Production Batch Management Dashboard.
-- [ ] GM report preview, PDF export, email and scheduled daily report.
-- [ ] Temporary `_GM_TMP_` worksheet cleanup after report generation.
-- [ ] Offline app shell and online API operations.
+- [ ] GM daily/weekly/monthly/yearly preview, PDF generation and email.
+- [ ] Confirm temporary `_GM_TMP_` worksheet is removed after PDF generation.
+- [ ] Run previewAnnualArchive(2026) and inspect source list/row counts.
+- [ ] In a test copy, run archiveAnnualYear(2026), verify manifest, then confirm
+      historical GM reports read from the archive.
+- [ ] Confirm an incomplete/unverified archive is not used for GM reporting.
+- [ ] PWA installation, update prompt, cache refresh and offline shell.
 
-## Data protection
-- [ ] Do not delete `GM Daily Report` or `GM Report Builder` until the live GM tests pass.
-- [ ] Do not delete dashboards or legacy operational sheets based only on their names.
-- [ ] Do not run destructive archive/cleanup operations. The separate verified annual archive workflow is not included in this release.
+## Not performed by this package
+- No live deployment or Google Sheets mutation.
+- No archive workbook has been created from the live spreadsheet.
+- No worksheet or historical row has been deleted.

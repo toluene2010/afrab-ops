@@ -1,34 +1,29 @@
-AFRAB OPERATIONS — CONSOLIDATED SOURCE PACKAGE
-Prepared: 29 November 2026
+RELEASE STATUS — INTEGRATED SOURCE BUILD
 
-SOURCE BASE
-- Backend: user's latest uploaded Code(2).gs, with the reviewed GM/reporting safety changes incorporated.
-- Frontend/PWA: user's latest afrab-ops-main(1).zip, with the reviewed HTML and service-worker update changes incorporated.
-- manifest.json and both supplied icons are preserved.
+Prepared:
+- Consolidated Apps Script and PWA source files.
+- Non-destructive annual archive workflow that copies annual and monthly
+  sheets to a separate archive spreadsheet and verifies copied display data.
+- Historical GM report retrieval from a year archive only after its manifest
+  is fully VERIFIED; otherwise the active workbook remains the source.
+- Old destructive archiveProduction() operation disabled.
+- Existing GM report temporary-sheet cleanup retained.
+- Existing PWA service worker and manifest preserved from the consolidated
+  source package.
+- Existing dashboards and operational sheets are not deleted.
 
-INCLUDED CHANGES
-1. GM PDF builder uses a uniquely named temporary worksheet and attempts cleanup in a finally block.
-2. Previous-day GM email uses the same PDF report pipeline rather than the legacy GM Daily Report worksheet.
-3. GM production collection selects annual production registers matching the requested report dates, with legacy 2026 register fallback.
-4. The old archiveProduction endpoint is non-destructive and refuses to delete production rows.
-5. Service worker cache cleanup is restricted to AFRAB-owned cache names; API requests are not cached.
-6. PWA update prompt is included in the frontend.
+Validation performed in this environment:
+- Apps Script JavaScript syntax check.
+- Frontend inline JavaScript syntax check.
+- Service worker JavaScript syntax check.
+- ZIP contents inspected.
 
-IMPORTANT NOT YET IMPLEMENTED
-- This package does NOT yet implement a separate annual archive spreadsheet, archive manifest/verification, or historical retrieval of monthly shard logs from that archive.
-- The old production archive endpoint is deliberately disabled. Do not run manual cleanup or delete old-year rows/sheets.
-- No live spreadsheet migration, archive, sheet deletion, Apps Script deployment, Gmail delivery, browser/PWA installation or offline test has been performed.
-- GM Daily Report and GM Report Builder sheets should only be manually removed after successful live testing of preview, PDF export, email and scheduled reporting.
-- Keep Shrinkwrap Dashboard, Dashboard, Production Batch Management Dashboard interface, operational logs, master data and legacy sheets until dependency review and migration are completed.
+Not verified:
+- Google Apps Script runtime execution or authorization.
+- Cross-spreadsheet copyTo behavior in the user's live spreadsheet.
+- Actual archive digest verification against live records.
+- Live GM PDF/email delivery.
+- Live web-app deployment, PWA installation or Android behaviour.
 
-DEPLOYMENT SAFETY
-1. Make a full copy/backup of the active Google spreadsheet and Apps Script project.
-2. Replace the Apps Script source with Code.gs and save.
-3. Update the existing Apps Script web-app deployment to a new version; retain the current deployment URL.
-4. Deploy the PWA files to the existing hosting location, preserving the manifest path and icon paths.
-5. Test login, all production entry modules, receipt reconciliation, filling/packing, shrinkwrap, coding, weighing, both dashboards, GM report preview/PDF/email and scheduled daily reporting.
-6. Verify no _GM_TMP_ sheet remains after both successful and failed PDF generation.
-7. Test service-worker update prompt and offline shell. Verify the app does not cache live API data.
-8. Do not delete or archive any production records until a separately tested archive workflow is delivered and approved.
-
-This is a consolidated source package, not a live deployment or a fully completed annual archive release.
+Do not treat syntax validation as live integration testing. Deploy first to a
+copy/test spreadsheet and complete DEPLOYMENT_CHECKLIST.md before production.
