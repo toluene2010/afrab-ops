@@ -4,7 +4,7 @@
 // or Sheets endpoints. Bump CACHE_VERSION whenever you push index.html.
 // ============================================================
 
-const CACHE_VERSION = "afrab-v3";   // <-- bump this on every deploy of index.html
+const CACHE_VERSION = "afrab-v4";   // bumped for the 2026 dashboard/roles update
 
 const STATIC_ASSETS = [
   "./",
@@ -51,7 +51,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Allow app shell navigation queries (e.g. ?v=1 from manifest start_url)
+  // Allow app shell navigation queries (e.g. ?v=2 from manifest start_url)
   const isAppShell = url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
   if (url.search && !isAppShell) return;
 
