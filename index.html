@@ -3284,8 +3284,32 @@ document.addEventListener("DOMContentLoaded", () => {
 // SERVICE WORKER REGISTRATION (OFFLINE PWA)
 // ============================================================
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  window.addEventListener("load", async () => {
+    try {
+      const registration = await navigator.serviceWorker.register("./sw.js");
+      registration.update().catch(() => {});
+      const promptForUpdate = () => {
+        if (!registration.waiting) return;
+        const accepted = window.confirm("A new AFRAB Operations version is available. Reload now to update?");
+        if (accepted) registration.waiting.postMessage({ type: "AFRAB_SKIP_WAITING" });
+      };
+      if (registration.waiting) promptForUpdate();
+      registration.addEventListener("updatefound", () => {
+        const worker = registration.installing;
+        if (!worker) return;
+        worker.addEventListener("statechange", () => {
+          if (worker.state === "installed" && navigator.serviceWorker.controller) promptForUpdate();
+        });
+      });
+      let reloadingForUpdate = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (reloadingForUpdate) return;
+        reloadingForUpdate = true;
+        window.location.reload();
+      });
+    } catch (error) {
+      console.warn("AFRAB Operations service worker registration failed:", error);
+    }
   });
 }
 

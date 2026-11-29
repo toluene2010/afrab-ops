@@ -1,86 +1,57 @@
-// ============================================================
-// AFRAB Ops — Service Worker
-// Caches only same-origin static files. Never touches Apps Script
-// or Sheets endpoints. Bump CACHE_VERSION whenever you push index.html.
-// ============================================================
+// AFRAB Operations PWA service worker
+// Cache only this application's same-origin static shell. Never cache Apps Script API data.
+const CACHE_PREFIX = "afrab-ops-";
+const CACHE_VERSION = CACHE_PREFIX + "v7";
+const STATIC_ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
-const CACHE_VERSION = "afrab-v6";   // bumped for the 2026 dashboard/roles update
-
-const STATIC_ASSETS = [
-  "./",
-  "./index.html",
-  "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png"
-];
-
-// ---------- install: pre-cache app shell ----------
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => {
-      // addAll fails if any file is missing. Add one by one, ignore errors.
-      return Promise.all(
-        STATIC_ASSETS.map((url) =>
-          cache.add(url).catch(() => { /* ignore missing files */ })
-        )
-      );
-    })
-  );
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_VERSION);
+    await Promise.all(STATIC_ASSETS.map((asset) => cache.add(asset).catch(() => null)));
+    // Activate promptly; the page asks the user before sending SKIP_WAITING.
+  })());
 });
 
-// ---------- activate: drop old caches ----------
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "AFRAB_SKIP_WAITING") self.skipWaiting();
+});
+
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(
-      keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))
-    );
+    // Delete only caches owned by AFRAB Operations; leave other apps' caches alone.
+    await Promise.all(keys.filter((key) => key.indexOf(CACHE_PREFIX) === 0 && key !== CACHE_VERSION)
+      .map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
 
-// ---------- fetch: cache-first for same-origin static, network-only for the rest ----------
 self.addEventListener("fetch", (event) => {
-  const req = event.request;
-
-  // Only GET
-  if (req.method !== "GET") return;
-
-  // Only same-origin. This lets script.google.com and docs.google.com pass through.
-  const url = new URL(req.url);
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Allow app shell navigation queries (e.g. ?v=3 from manifest start_url)
-  const isAppShell = url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
-  if (url.search && !isAppShell) return;
+  const isShell = url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
+  // Do not cache query-driven application/API requests except the app-shell URL.
+  if (url.search && !isShell) return;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_VERSION);
-    const cached = await cache.match(req, { ignoreSearch: isAppShell });
+    const cached = await cache.match(request, { ignoreSearch: isShell });
     if (cached) {
-      // Serve cached, then refresh in background (stale-while-revalidate)
-      event.waitUntil(
-        fetch(req).then((res) => {
-          if (res && res.status === 200 && res.type === "basic") {
-            cache.put(req, res.clone());
-          }
-        }).catch(() => {})
-      );
+      event.waitUntil(fetch(request).then((response) => {
+        if (response && response.ok && response.type === "basic") cache.put(request, response.clone());
+      }).catch(() => {}));
       return cached;
     }
-    // Not cached — fetch, cache, return
     try {
-      const res = await fetch(req);
-      if (res && res.status === 200 && res.type === "basic") {
-        cache.put(req, res.clone());
-      }
-      return res;
-    } catch (err) {
-      // Offline and not cached — fall back to root index
+      const response = await fetch(request);
+      if (response && response.ok && response.type === "basic") cache.put(request, response.clone());
+      return response;
+    } catch (error) {
       const fallback = await cache.match("./index.html");
-      if (fallback) return fallback;
-      return new Response("Offline", { status: 503 });
+      return fallback || new Response("AFRAB Operations is offline. Reconnect and try again.", { status: 503 });
     }
   })());
 });
