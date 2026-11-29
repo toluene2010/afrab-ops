@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <style>
   :root {
-    --bg: #090d16;  
+    --bg: #090d16;
     --panel: #131d2e;
     --panel-hover: #1b2840;
     --border: #23344d;
@@ -2997,6 +2997,24 @@ async function renderDashboard(){
       const downtime = rows.filter(r => r._unit === "Filling").reduce((s,r) => s + downtimeToHours(r["Machine Downtime"]), 0);
       const unitCards = units.map(u => `<button class="module dashboard" data-unit="${esc(u)}" style="text-align:left"><div class="label">${esc(u)}</div><div class="sub">${unitCounts[u]} record(s) · View records →</div></button>`).join("");
       const sourceWarnings = (resp.sources || []).filter(s => s.missingMonths && s.missingMonths.length);
+      const overview = resp.productionOverview || {};
+      const receiptMissing = overview.receiptBackedMissing || [];
+      const activityMissing = overview.activityOnlyMissing || [];
+      const batchOverviewHtml = `
+        <h2>Annual production reconciliation · ${esc(overview.year || today.slice(0,4))}</h2>
+        <div class="stat-grid">
+          <div class="stat-card accent"><div class="stat-label">Registered batches</div><div class="stat-value">${Number(overview.registeredBatches||0).toLocaleString()}</div></div>
+          <div class="stat-card green"><div class="stat-label">Distinct batches observed</div><div class="stat-value">${Number(overview.distinctObservedBatches||0).toLocaleString()}</div></div>
+          <div class="stat-card orange"><div class="stat-label">Receipt-backed missing</div><div class="stat-value">${receiptMissing.length.toLocaleString()}</div></div>
+          <div class="stat-card purple"><div class="stat-label">Activity-only missing</div><div class="stat-value">${activityMissing.length.toLocaleString()}</div></div>
+        </div>
+        <div class="entry-card">
+          <b>Receipt-confirmed batches missing from annual register</b>
+          <p style="font-size:12px;color:var(--dim)">These batches have receipt evidence but no matching annual register entry. Backfill creates clearly labelled RETROSPECTIVE records; it does not invent a weighing operator.</p>
+          ${receiptMissing.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Batch</th><th>Product</th><th>Receipt qty</th><th>Weighing log</th><th>Source</th></tr></thead><tbody>${receiptMissing.map(x=>`<tr><td>${esc(x.batchNo)}</td><td>${esc(x.product||"—")}</td><td>${Number(x.receiptQty||0).toLocaleString()}</td><td>${x.weighingLogged?"Found":"Not found"}</td><td>${esc((x.sources||[]).join(", "))}</td></tr>`).join("")}</tbody></table></div>
+          <button class="action-btn green" id="dash-reconcile-receipts">Backfill ${receiptMissing.length} receipt-backed batches</button>` : `<div class="ok-banner">No receipt-backed batches are missing from the annual register.</div>`}
+          ${activityMissing.length ? `<details style="margin-top:12px"><summary><b>${activityMissing.length} additional batches have filling/packing/coding/shrink evidence only</b></summary><p style="font-size:12px;color:var(--dim)">These are not automatically imported because no receipt record was found. Verify against the BMR or original production record first.</p><div class="table-wrap"><table class="data-table"><thead><tr><th>Batch</th><th>Product</th><th>Evidence</th></tr></thead><tbody>${activityMissing.map(x=>`<tr><td>${esc(x.batchNo)}</td><td>${esc(x.product||"—")}</td><td>${esc((x.sources||[]).join(", "))}</td></tr>`).join("")}</tbody></table></div></details>` : ""}
+        </div>`;
       const rowHtml = (r, index) => {
         const date = r.Date || r["Date Used"] || r["Saved At"] || r["Logged At"] || "—";
         const product = r.Product || r["Product Name"] || r["Production Name"] || r.Activity || r["Product_Batch"] || "—";
@@ -3006,9 +3024,10 @@ async function renderDashboard(){
         return `<tr><td>${esc(date)}</td><td>${esc(r._unit)}</td><td>${esc(product)}</td><td>${esc(batch)}</td><td>${esc(quantity)}</td><td>${esc(operator)}</td><td><button class="remove-btn" data-record-index="${index}">View</button></td></tr>`;
       };
       box.innerHTML = `
+        ${batchOverviewHtml}
         ${sourceWarnings.length ? `<div class="info-banner">Some monthly sheets do not exist yet. Missing sheets are treated as not-yet-created, not as evidence of missing entries.</div>` : `<div class="ok-banner">All available monthly data sources checked.</div>`}
         <div class="stat-grid">
-          <div class="stat-card accent"><div class="stat-label">Total records</div><div class="stat-value">${rows.length.toLocaleString()}</div></div>
+          <div class="stat-card accent"><div class="stat-label">Operational log records in selected period</div><div class="stat-value">${rows.length.toLocaleString()}</div></div>
           <div class="stat-card green"><div class="stat-label">Filling + Packing output</div><div class="stat-value">${output.toLocaleString()}</div></div>
           <div class="stat-card orange"><div class="stat-label">Filling downtime</div><div class="stat-value">${downtime.toFixed(2)} h</div></div>
           <div class="stat-card purple"><div class="stat-label">Reporting units</div><div class="stat-value">${units.filter(u => unitCounts[u] > 0).length}/8</div></div>
@@ -3038,9 +3057,26 @@ async function renderDashboard(){
       document.querySelectorAll("[data-unit]").forEach(btn => btn.addEventListener("click", () => { document.getElementById("dash-unit").value = btn.dataset.unit; draw(); document.getElementById("dash-search").focus(); }));
       document.getElementById("dash-export").onclick = () => exportDashboardCsv(rows);
       document.querySelectorAll("[data-record-index]").forEach(b=>b.addEventListener("click",()=>showDashboardRecord(rows[Number(b.dataset.recordIndex)])));
-      setStatus(`Dashboard loaded · ${rows.length} records`);
+      const reconcileBtn = document.getElementById("dash-reconcile-receipts");
+      if (reconcileBtn) reconcileBtn.onclick = async () => {
+        const n = receiptMissing.length;
+        if (!confirm(`Backfill ${n} batches that have production receipt evidence but are missing from the annual Production register? Each row will be marked RETROSPECTIVE and the weighing operator will remain NOT RECORDED.`)) return;
+        reconcileBtn.disabled = true; reconcileBtn.textContent = "Reconciling…";
+        try {
+          const result = await apiCall("reconcileProductionFromReceipts", {token:getToken()});
+          if (!result || !result.ok) throw new Error((result && result.error) || "Reconciliation failed");
+          alert(`Reconciliation complete. Added ${result.added} retrospective batch records. Skipped ${result.skipped}.`);
+          await load();
+        } catch(e) {
+          alert("Reconciliation failed: " + e.message);
+          reconcileBtn.disabled = false; reconcileBtn.textContent = `Backfill ${n} receipt-backed batches`;
+        }
+      };
+      setStatus(`Dashboard loaded · ${rows.length} operational records`);
+
     } catch(err) {
-      box.innerHTML = `<div class="err-banner">Dashboard could not load: ${esc(err.message)}<br/>Please refresh or check your connection. The dashboard will not report failed reads as zero records.</div>`;
+      const isOldBackend = String(err.message||"").indexOf("Unknown action: dashboardData") >= 0;
+      box.innerHTML = `<div class="err-banner">Dashboard could not load: ${esc(err.message)}<br/>${isOldBackend ? "The Apps Script version connected to this PWA does not yet contain dashboardData. Replace Code.gs with the supplied reconciled backend and update the EXISTING Web App deployment (do not create a new URL)." : "Please refresh or check your connection. The dashboard will not report failed reads as zero records."}</div>`;
       setStatus("Dashboard load failed");
     }
   };
