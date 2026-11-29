@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <style>
   :root {
-    --bg: #090d16;
+    --bg: #090d16;  
     --panel: #131d2e;
     --panel-hover: #1b2840;
     --border: #23344d;
@@ -313,6 +313,12 @@
     .print-sign { display: flex; justify-content: space-between; margin-top: 40px; font-size: 13px; }
     .print-sign div { border-top: 1px solid #000; width: 40%; padding-top: 4px; }
   }
+  .table-wrap { width:100%; overflow:auto; border:1px solid var(--border); border-radius:12px; }
+  .data-table { width:100%; border-collapse:collapse; min-width:760px; font-size:12px; }
+  .data-table th,.data-table td { padding:10px 9px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+  .data-table th { position:sticky; top:0; background:var(--panel); color:var(--accent); }
+  .modal-overlay { position:fixed; inset:0; z-index:20000; background:rgba(0,0,0,.72); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .modal-card { width:min(760px,100%); max-height:85vh; overflow:auto; background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:16px; box-shadow:var(--shadow-md); }
   .print-only { display: none; }
 </style>
 </head>
@@ -372,7 +378,8 @@ const FILLING_LINES = ["100ml line (FL 2)","15ml drops line (FL1)","Ibuprofen Li
 const ROLE_LABELS = {
   packing:"Packing Supervisor", filling:"Filling Supervisor", receipt:"Product Receiver",
   shrink:"Label / Shrinkwrap", coding:"Coding Supervisor",
-  weighing:"Weighing Staff", admin:"Admin"
+  weighing:"Weighing Staff", admin:"Admin", production_manager:"Production Manager",
+  pharmacist:"Pharmacist", pharmacist_intern:"Pharmacist Intern"
 };
 
 // ============================================================
@@ -737,13 +744,17 @@ const MODULES = {
   bommanager:{ title:"BOM Manager", sub:"Edit product BOM", color:"admin" },
   reports:{ title:"Reports", sub:"Send GM report", color:"admin" },
   admin:{ title:"Admin", sub:"Products, machines, users", color:"admin" },
-  dashboard:{ title:"Dashboard", sub:"Today & month totals", color:"dashboard" },
+  dashboard:{ title:"Management Dashboard", sub:"Detailed operational records and performance", color:"dashboard" },
+  pharmacist:{ title:"Pharmacist Record Book", sub:"Daily production and GMP oversight records", color:"weighing" },
+  intern:{ title:"Pharmacist Intern Record Book", sub:"Daily activities and learning records", color:"weighing" },
 };
 const ROLE_MODULES = {
   packing:["packing"], filling:["filling"], receipt:["receipt"],
   shrink:["shrink"], coding:["coding"],
   weighing:["weighing","rawmaterials"],
   admin:["dashboard","packing","filling","receipt","shrink","coding","weighing","rawmaterials","bommanager","reports","admin"],
+  production_manager:["dashboard","packing","filling","receipt","shrink","coding","weighing","rawmaterials"],
+  pharmacist:["pharmacist"], pharmacist_intern:["intern"],
 };
 
 // ============================================================
@@ -951,6 +962,8 @@ function openModule(id){
   else if (id === "filling") renderTemplate("filling");
   else if (id === "receipt") renderReceipt();
   else if (id === "dashboard") renderDashboard();
+  else if (id === "pharmacist") renderProfessionalRecord("pharmacist");
+  else if (id === "intern") renderProfessionalRecord("intern");
   else c.innerHTML = `<div class="empty">${mi.title}</div>`;
 }
 
@@ -1049,6 +1062,8 @@ async function autoSyncAll(){
   if (!getAuth()) return;
   for (const key of Object.keys(TEMPLATES)) await syncTemplate(TEMPLATES[key]);
   await syncPending(RECEIPT_SHEET, RECEIPT_STORAGE);
+  await syncPending("pharmacist_log", "afrab.pharmacist.pending");
+  await syncPending("intern_log", "afrab.intern.pending");
   await syncWeighingPending();
 }
 function scheduleAutoSync(){ setTimeout(autoSyncAll, 5000); setInterval(autoSyncAll, 120000); }
@@ -1338,6 +1353,9 @@ function renderUsersList(users, banner) {
           <option value="shrink">Label / Shrinkwrap</option>
           <option value="coding">Coding Supervisor</option>
           <option value="weighing">Weighing Staff</option>
+          <option value="pharmacist">Pharmacist</option>
+          <option value="pharmacist_intern">Pharmacist Intern</option>
+          <option value="production_manager">Production Manager</option>
           <option value="admin">Admin</option>
         </select>
       </div>
@@ -2944,88 +2962,167 @@ async function renderReceipt(){
 // ============================================================
 async function renderDashboard(){
   const c = document.getElementById("module-content");
-  c.innerHTML = `<div class="loading">Building dashboard…</div>`;
-  try {
-    const month = currentMonthString();
-    const today = todayString();
-    const startOfWeek = (() => { const d = new Date(); const dow = d.getDay() || 7; d.setDate(d.getDate() - (dow - 1)); return d.toISOString().slice(0,10); })();
-    const [packing, filling, shrink, coding, receipt, weighing] = await Promise.all([
-      safeFetch("packing_log_" + month),
-      safeFetch("filling_log_" + month),
-      safeFetch("shrinkwrap_log_" + month),
-      safeFetch("coding_log_" + month),
-      safeFetch("receipt_log_" + month),
-      safeFetch("weighing_log_" + month),
-    ]);
-    const inRange = (row, from, to) => {
-      const d = parseYMD(row["Date"] || row["Saved At"] || row["Logged At"]);
-      if (!d) return false;
-      const s = d.toISOString().slice(0,10);
-      return s >= from && s <= to;
-    };
-    const num = v => { const n = parseInt(String(v||"").replace(/[^\d-]/g,""), 10); return isNaN(n)?0:n; };
-
-    const todayPacking = packing.filter(r => inRange(r, today, today));
-    const todayFilling = filling.filter(r => inRange(r, today, today));
-    const todayShrink = shrink.filter(r => inRange(r, today, today));
-    const todayCoding = coding.filter(r => inRange(r, today, today));
-    const todayReceipt = receipt.filter(r => inRange(r, today, today));
-    const todayWeigh = weighing.filter(r => inRange(r, today, today));
-
-    const todayOutput = todayPacking.reduce((s,r) => s + num(r["Output"]), 0) + todayFilling.reduce((s,r) => s + num(r["Daily Output"]), 0);
-    const todayDowntimeHrs = todayFilling.reduce((s,r) => s + downtimeToHours(r["Machine Downtime"]), 0);
-    const todayEntries = todayPacking.length + todayFilling.length + todayShrink.length + todayCoding.length + todayReceipt.length + todayWeigh.length;
-
-    const lineStats = {}; todayFilling.forEach(r => { const line = String(r["Filling Line"]||"(unset)").trim(); lineStats[line] = (lineStats[line]||0) + num(r["Daily Output"]); });
-    const codingStats = {}; todayCoding.forEach(r => { const m = String(r["Machine"]||"(unset)").trim(); codingStats[m] = (codingStats[m]||0) + num(r["Quantity"]); });
-    const shrinkStats = {}; todayShrink.forEach(r => { const m = String(r["Machine"]||"(unset)").trim(); shrinkStats[m] = (shrinkStats[m]||0) + num(r["Quantity"]); });
-
-    const weekEntries = packing.filter(r => inRange(r, startOfWeek, today)).length + filling.filter(r => inRange(r, startOfWeek, today)).length + shrink.filter(r => inRange(r, startOfWeek, today)).length + coding.filter(r => inRange(r, startOfWeek, today)).length + receipt.filter(r => inRange(r, startOfWeek, today)).length;
-    const weekOutput = packing.filter(r => inRange(r, startOfWeek, today)).reduce((s,r) => s + num(r["Output"]), 0) + filling.filter(r => inRange(r, startOfWeek, today)).reduce((s,r) => s + num(r["Daily Output"]), 0);
-
-    const monthOutput = packing.reduce((s,r) => s + num(r["Output"]), 0) + filling.reduce((s,r) => s + num(r["Daily Output"]), 0);
-    const monthEntries = packing.length + filling.length + shrink.length + coding.length + receipt.length + weighing.length;
-
-    const pendingTotal = getPending("afrab.shrink.pending").length + getPending("afrab.coding.pending").length + getPending("afrab.packing.pending").length + getPending("afrab.filling.pending").length + getPending(RECEIPT_STORAGE).length + getPending(WEIGHING_STORAGE).length;
-
-    const listHtml = (obj) => {
-      const keys = Object.keys(obj);
-      if (!keys.length) return `<div class="list-row"><span class="name">No entries yet today</span></div>`;
-      return keys.sort().map(k => `<div class="list-row"><span class="name">${esc(k)}</span><span class="num">${obj[k].toLocaleString()}</span></div>`).join("");
-    };
-
-    c.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-        <div style="font-size:12px;color:var(--dim)">As of ${new Date().toLocaleString()}</div>
-        <button class="action-btn alt" onclick="renderDashboard()" style="margin:0">🔄 Refresh</button>
+  const today = todayString();
+  const monthStart = today.slice(0,8) + "01";
+  c.innerHTML = `
+    <div class="entry-card">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+        <div><b>Operational performance</b><div style="font-size:12px;color:var(--dim)">Live records from all operational units</div></div>
+        <button class="action-btn alt" id="dash-refresh" style="margin:0">↻ Refresh</button>
       </div>
-      <h2>📅 Today · ${esc(today)}</h2>
-      <div class="stat-grid">
-        <div class="stat-card accent"><div class="stat-label">Total Entries</div><div class="stat-value">${todayEntries}</div></div>
-        <div class="stat-card green"><div class="stat-label">Total Output</div><div class="stat-value">${todayOutput.toLocaleString()}</div></div>
-        <div class="stat-card orange"><div class="stat-label">Downtime</div><div class="stat-value">${todayDowntimeHrs.toFixed(2)} h</div></div>
-        <div class="stat-card purple"><div class="stat-label">Weighing</div><div class="stat-value">${todayWeigh.length}</div></div>
-      </div>
-      <h2>🏭 Filling Lines Today</h2><div class="list-card">${listHtml(lineStats)}</div>
-      <h2>🏷️ Coding Today</h2><div class="list-card">${listHtml(codingStats)}</div>
-      <h2>🎞️ Shrinkwrap Today</h2><div class="list-card">${listHtml(shrinkStats)}</div>
-      <h2>📆 This Week (from ${esc(startOfWeek)})</h2>
-      <div class="stat-grid">
-        <div class="stat-card"><div class="stat-label">Entries</div><div class="stat-value">${weekEntries}</div></div>
-        <div class="stat-card"><div class="stat-label">Output</div><div class="stat-value">${weekOutput.toLocaleString()}</div></div>
-      </div>
-      <h2>🗓️ This Month · ${esc(month)}</h2>
-      <div class="stat-grid">
-        <div class="stat-card"><div class="stat-label">Entries</div><div class="stat-value">${monthEntries}</div></div>
-        <div class="stat-card"><div class="stat-label">Output</div><div class="stat-value">${monthOutput.toLocaleString()}</div></div>
-      </div>
-      <h2>⏳ Pending Sync</h2>
-      <div class="list-card">${pendingTotal === 0 ? `<div class="list-row"><span class="name" style="color:var(--green)">✅ All entries synced</span></div>` : `<div class="list-row"><span class="name">Total pending</span><span class="num">${pendingTotal}</span></div>`}</div>`;
-    setStatus("Dashboard loaded");
-  } catch(err){
-    c.innerHTML = `<div class="err-banner">Dashboard failed: ${esc(err.message)}</div>
-      <button class="back-btn" onclick="goHome()">← Back</button>`;
-  }
+      <div class="entry-row"><label>From</label><input class="field" type="date" id="dash-from" value="${monthStart}"/></div>
+      <div class="entry-row"><label>To</label><input class="field" type="date" id="dash-to" value="${today}"/></div>
+      <button class="action-btn green" id="dash-apply">Apply date range</button>
+    </div>
+    <div id="dash-content"><div class="loading">Loading operational records…</div></div>`;
+  const load = async () => {
+    const from = document.getElementById("dash-from").value;
+    const to = document.getElementById("dash-to").value;
+    const box = document.getElementById("dash-content");
+    if (!from || !to || from > to) { box.innerHTML = `<div class="err-banner">Select a valid date range.</div>`; return; }
+    box.innerHTML = `<div class="loading">Loading records from ${esc(from)} to ${esc(to)}…</div>`;
+    setStatus("Loading dashboard records…");
+    try {
+      const resp = await apiCall("dashboardData", { token:getToken(), from:from, to:to });
+      if (!resp || !resp.ok) throw new Error((resp && resp.error) || "Dashboard data unavailable");
+      const rows = resp.rows || [];
+      const units = ["Filling","Packing","Product Receipt","Coding","Shrink Wrapping","Weighing","Pharmacist","Pharmacist Intern"];
+      const unitCounts = {};
+      units.forEach(u => unitCounts[u] = rows.filter(r => r._unit === u).length);
+      const qty = r => {
+        const v = r["Daily Output"] || r.Output || r.Quantity || r["Quantity Shrinkwrapped"] || r["Quantity Coded"] || "0";
+        const n = Number(String(v).replace(/,/g,"")); return isFinite(n) ? n : 0;
+      };
+      const output = rows.reduce((s,r) => s + ((r._unit === "Filling" || r._unit === "Packing") ? qty(r) : 0), 0);
+      const downtime = rows.filter(r => r._unit === "Filling").reduce((s,r) => s + downtimeToHours(r["Machine Downtime"]), 0);
+      const unitCards = units.map(u => `<button class="module dashboard" data-unit="${esc(u)}" style="text-align:left"><div class="label">${esc(u)}</div><div class="sub">${unitCounts[u]} record(s) · View records →</div></button>`).join("");
+      const sourceWarnings = (resp.sources || []).filter(s => s.missingMonths && s.missingMonths.length);
+      const rowHtml = (r, index) => {
+        const date = r.Date || r["Date Used"] || r["Saved At"] || r["Logged At"] || "—";
+        const product = r.Product || r["Product Name"] || r["Production Name"] || r.Activity || r["Product_Batch"] || "—";
+        const batch = r["Batch No"] || r["Batch Number"] || r["Production Batch"] || r["Product_Batch"] || "—";
+        const quantity = r["Daily Output"] || r.Output || r.Quantity || r["Quantity Shrinkwrapped"] || r["Quantity Coded"] || "—";
+        const operator = r.Operator || r["Filled By"] || r["Packed By"] || r["Received By"] || r["Weighed By"] || r["Recorded By"] || r.Name || r.Username || "—";
+        return `<tr><td>${esc(date)}</td><td>${esc(r._unit)}</td><td>${esc(product)}</td><td>${esc(batch)}</td><td>${esc(quantity)}</td><td>${esc(operator)}</td><td><button class="remove-btn" data-record-index="${index}">View</button></td></tr>`;
+      };
+      box.innerHTML = `
+        ${sourceWarnings.length ? `<div class="info-banner">Some monthly sheets do not exist yet. Missing sheets are treated as not-yet-created, not as evidence of missing entries.</div>` : `<div class="ok-banner">All available monthly data sources checked.</div>`}
+        <div class="stat-grid">
+          <div class="stat-card accent"><div class="stat-label">Total records</div><div class="stat-value">${rows.length.toLocaleString()}</div></div>
+          <div class="stat-card green"><div class="stat-label">Filling + Packing output</div><div class="stat-value">${output.toLocaleString()}</div></div>
+          <div class="stat-card orange"><div class="stat-label">Filling downtime</div><div class="stat-value">${downtime.toFixed(2)} h</div></div>
+          <div class="stat-card purple"><div class="stat-label">Reporting units</div><div class="stat-value">${units.filter(u => unitCounts[u] > 0).length}/8</div></div>
+        </div>
+        <h2>Unit performance</h2><div class="modules">${unitCards}</div>
+        <h2>Detailed records</h2>
+        <div class="entry-card">
+          <input class="search" id="dash-search" placeholder="Search product, batch, operator, unit…"/>
+          <div class="entry-row"><label>Unit</label><select id="dash-unit"><option value="">All units</option>${units.map(u=>`<option>${esc(u)}</option>`).join("")}</select></div>
+          <div style="font-size:12px;color:var(--dim);margin:8px 0">Showing ${rows.length.toLocaleString()} records · ${esc(from)} to ${esc(to)}</div>
+          <div class="table-wrap"><table class="data-table"><thead><tr><th>Date</th><th>Unit</th><th>Product / Activity</th><th>Batch</th><th>Quantity</th><th>Recorded by</th><th></th></tr></thead><tbody id="dash-rows">${rows.length ? rows.map((r,i)=>rowHtml(r,i)).join("") : `<tr><td colspan="7">No records in this period.</td></tr>`}</tbody></table></div>
+          <button class="action-btn alt" id="dash-export">Export filtered CSV</button>
+        </div>`;
+      const draw = () => {
+        const q = document.getElementById("dash-search").value.trim().toLowerCase();
+        const unit = document.getElementById("dash-unit").value;
+        const filtered = rows.filter(r => {
+          const hay = Object.keys(r).map(k=>String(r[k]||"")).join(" ").toLowerCase();
+          return (!q || hay.includes(q)) && (!unit || r._unit === unit);
+        });
+        document.getElementById("dash-rows").innerHTML = filtered.length ? filtered.map(r=>rowHtml(r,rows.indexOf(r))).join("") : `<tr><td colspan="7">No matching records.</td></tr>`;
+        document.querySelectorAll("[data-record-index]").forEach(b=>b.addEventListener("click",()=>showDashboardRecord(rows[Number(b.dataset.recordIndex)])));
+        document.getElementById("dash-export").onclick = () => exportDashboardCsv(filtered);
+      };
+      document.getElementById("dash-search").addEventListener("input", draw);
+      document.getElementById("dash-unit").addEventListener("change", draw);
+      document.querySelectorAll("[data-unit]").forEach(btn => btn.addEventListener("click", () => { document.getElementById("dash-unit").value = btn.dataset.unit; draw(); document.getElementById("dash-search").focus(); }));
+      document.getElementById("dash-export").onclick = () => exportDashboardCsv(rows);
+      document.querySelectorAll("[data-record-index]").forEach(b=>b.addEventListener("click",()=>showDashboardRecord(rows[Number(b.dataset.recordIndex)])));
+      setStatus(`Dashboard loaded · ${rows.length} records`);
+    } catch(err) {
+      box.innerHTML = `<div class="err-banner">Dashboard could not load: ${esc(err.message)}<br/>Please refresh or check your connection. The dashboard will not report failed reads as zero records.</div>`;
+      setStatus("Dashboard load failed");
+    }
+  };
+  document.getElementById("dash-apply").onclick = load;
+  document.getElementById("dash-refresh").onclick = load;
+  await load();
+}
+
+function showDashboardRecord(r){
+  if (!r || typeof r !== "object") return;
+  const lines = Object.keys(r).filter(k => k.charAt(0) !== "_").map(k => `<div class="list-row"><span class="name">${esc(k)}</span><span class="num" style="max-width:65%;white-space:normal;text-align:right">${esc(r[k] == null ? "" : r[k])}</span></div>`).join("");
+  const c = document.getElementById("dash-record-modal");
+  if (c) c.remove();
+  const modal = document.createElement("div"); modal.id = "dash-record-modal"; modal.className = "modal-overlay";
+  modal.innerHTML = `<div class="modal-card"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(r._unit || "Record")} · Details</b><button class="remove-btn" onclick="document.getElementById('dash-record-modal').remove()">Close</button></div><div class="list-card" style="margin-top:12px">${lines}</div></div>`;
+  document.body.appendChild(modal);
+}
+
+function exportDashboardCsv(rows){
+  const keys = Array.from(rows.reduce((s,r)=>{ Object.keys(r).forEach(k=>{ if (k.charAt(0) !== "_") s.add(k); }); return s; }, new Set(["Unit"])));
+  const csv = [keys.join(",")].concat(rows.map(r=>keys.map(k=>{
+    const v = k === "Unit" ? r._unit : (r[k] == null ? "" : r[k]);
+    return '"' + String(v).replace(/"/g,'""') + '"';
+  }).join(","))).join("\r\n");
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob); const a = document.createElement("a");
+  a.href = url; a.download = "AFRAB_Operational_Records.csv"; a.click(); URL.revokeObjectURL(url);
+}
+
+// ============================================================
+// PROFESSIONAL RECORD BOOKS
+// ============================================================
+function renderProfessionalRecord(kind){
+  const isIntern = kind === "intern";
+  const c = document.getElementById("module-content");
+  const title = isIntern ? "Pharmacist Intern Daily Record" : "Pharmacist Daily Record";
+  c.innerHTML = `
+    <div class="info-banner">${isIntern ? "Record your daily rotation, activities, learning and supervision." : "Record professional production oversight, GMP checks, interventions and follow-up."} Entries are saved under your login and grouped by month.</div>
+    <div class="entry-card">
+      <div class="entry-row"><label>Date</label><input class="field" id="pr-date" type="date" value="${todayString()}"/></div>
+      <div class="entry-row"><label>Department / Section</label><select id="pr-section"><option value="">Select section</option><option>Oral Liquid</option><option>Tablet / Solid Oral</option><option>Beta-Lactam</option><option>External Preparation</option><option>Packaging</option><option>Quality Assurance</option><option>Quality Control</option><option>Warehouse</option><option>Other</option></select></div>
+      <div class="entry-row"><label>Product / Batch (if applicable)</label><input class="field" id="pr-product" placeholder="Product name and batch number"/></div>
+      ${isIntern ? `
+        <div class="entry-row"><label>Activity / Task Performed</label><textarea class="field" id="pr-activity" rows="3" placeholder="Describe the work carried out"></textarea></div>
+        <div class="entry-row"><label>Learning / Observation</label><textarea class="field" id="pr-learning" rows="3" placeholder="What did you learn or observe?"></textarea></div>
+        <div class="entry-row"><label>Preceptor / Supervising Pharmacist</label><input class="field" id="pr-supervisor" placeholder="Name of supervisor"/></div>
+      ` : `
+        <div class="entry-row"><label>Production / GMP Activity</label><select id="pr-activity"><option value="">Select activity</option><option>Line clearance / start-up verification</option><option>In-process production supervision</option><option>Batch documentation review</option><option>Yield / reconciliation review</option><option>Deviation / incident intervention</option><option>Cleaning / status verification</option><option>Personnel / gowning compliance</option><option>Other</option></select></div>
+        <div class="entry-row"><label>Checks / Observations</label><textarea class="field" id="pr-learning" rows="3" placeholder="Record checks performed and observations"></textarea></div>
+        <div class="entry-row"><label>Action / Follow-up</label><textarea class="field" id="pr-supervisor" rows="3" placeholder="Intervention, escalation or follow-up required"></textarea></div>
+      `}
+      <div class="entry-row"><label>Additional Remarks</label><textarea class="field" id="pr-remarks" rows="2" placeholder="Optional remarks"></textarea></div>
+      <button class="action-btn green" id="pr-save">Save ${isIntern ? "Intern" : "Pharmacist"} Record</button>
+      <div id="pr-message"></div>
+    </div>`;
+  document.getElementById("pr-save").onclick = async () => {
+    const btn = document.getElementById("pr-save"); const msg = document.getElementById("pr-message");
+    const date = document.getElementById("pr-date").value;
+    const section = document.getElementById("pr-section").value;
+    const activity = document.getElementById("pr-activity").value.trim();
+    const learning = document.getElementById("pr-learning").value.trim();
+    if (!date || !section || !activity || !learning) { msg.innerHTML = `<div class="err-banner">Date, section, activity and observations are required.</div>`; return; }
+    const row = { Date:date, Name:(state.auth && state.auth.name) || "", Username:(state.auth && state.auth.username) || "", Section:section, Product_Batch:document.getElementById("pr-product").value.trim(), Activity:activity, Observations_or_Learning:learning, Supervisor_or_Preceptor:document.getElementById("pr-supervisor").value.trim(), Remarks:document.getElementById("pr-remarks").value.trim(), "Saved At":new Date().toISOString(), Submission_Status:"Submitted" };
+    btn.disabled = true; btn.textContent = "Saving…";
+    const base = isIntern ? "intern_log" : "pharmacist_log";
+    const key = isIntern ? "afrab.intern.pending" : "afrab.pharmacist.pending";
+    try {
+      if (navigator.onLine) {
+        const resp = await apiCall("append", { token:getToken(), sheet:base, rows:JSON.stringify([row]) });
+        if (!resp || !resp.ok) throw new Error((resp && resp.error) || "Save failed");
+        msg.innerHTML = `<div class="ok-banner">Record saved successfully.</div>`;
+      } else {
+        const pending = getPending(key); pending.push(row); savePending(key,pending);
+        msg.innerHTML = `<div class="info-banner">Saved on this device and queued for sync when online.</div>`;
+      }
+      btn.textContent = "Saved";
+    } catch(err) {
+      const pending = getPending(key); pending.push(row); savePending(key,pending);
+      msg.innerHTML = `<div class="info-banner">Could not confirm server receipt. Record kept on this device for retry. ${esc(err.message)}</div>`;
+      btn.textContent = "Queued for sync";
+    }
+  };
 }
 
 // ============================================================
