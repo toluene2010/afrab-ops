@@ -4,7 +4,7 @@
 // or Sheets endpoints. Bump CACHE_VERSION whenever you push index.html.
 // ============================================================
 
-const CACHE_VERSION = "afrab-v5";   // bumped for the 2026 dashboard/roles update
+const CACHE_VERSION = "afrab-v4";   // bumped for the 2026 dashboard/roles update
 
 const STATIC_ASSETS = [
   "./",
