@@ -2,7 +2,7 @@
   "name": "AFRAB Operations",
   "short_name": "AFRAB Ops",
   "description": "Track daily packing, filling, weighing, shrink-wrap, coding, and product receipt operations for Afrab Chem.",
-  "start_url": "./?v=1",
+  "start_url": "./?v=2",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
