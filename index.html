@@ -535,13 +535,14 @@ const TEMPLATES = {
     category:"filling",
     fields:[
       { key:"batch_no",        label:"Batch No",            type:"text",   placeholder:"e.g. 26001" },
+      { key:"batch_size",      label:"Batch Size",          type:"number", placeholder:"Enter batch size in bottles" },
       { key:"filling_line",    label:"Filling Line",        type:"picker", source:"filling_lines", allowCustom:false },
       { key:"no_personnel",    label:"No of Personnel",     type:"number", placeholder:"e.g. 8" },
       { key:"output",          label:"Daily Output",        type:"number", placeholder:"e.g. 4500" },
-      { key:"downtime",        label:"Machine Downtime",    type:"text",   placeholder:"HH:MM:SS  e.g. 1:55:15" },
+      { key:"downtime",        label:"Machine Downtime",    type:"text",   placeholder:"HH:MM:SS  e.g. 01:55:15" },
       { key:"downtime_reason", label:"Downtime Reason",     type:"text",   placeholder:"e.g. None / Maintenance" },
     ],
-    toRow:(date,e)=>({ "Date":date, "Product":e.product, "Product Code":e.productCode, "Batch No":e.batch_no, "Filling Line":e.filling_line, "No of Personnel":e.no_personnel, "Daily Output":e.output, "Machine Downtime":e.downtime, "Downtime Reason":e.downtime_reason, "Saved At":new Date().toISOString() }),
+    toRow:(date,e)=>({ "Date":date, "Product":e.product, "Product Code":e.productCode, "Batch No":e.batch_no, "Batch Size":e.batch_size, "Filling Line":e.filling_line, "No of Personnel":e.no_personnel, "Daily Output":e.output, "Machine Downtime":normalizeDowntimeInput(e.downtime), "Downtime Reason":e.downtime_reason, "Saved At":new Date().toISOString() }),
   },
 };
 
@@ -573,6 +574,20 @@ function parseYMD(s){
   m = String(s).match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
   if (m) return new Date(+m[3], +m[2]-1, +m[1]);
   const d = new Date(s); return isNaN(d) ? null : d;
+}
+function normalizeDowntimeInput(value){
+  const raw = String(value == null ? "" : value).trim();
+  if (!raw) return "00:00:00";
+  if (/^\d{1,3}:\d{1,2}$/.test(raw)) {
+    const p = raw.split(":");
+    return String(p[0]).padStart(2,"0") + ":" + String(p[1]).padStart(2,"0") + ":00";
+  }
+  if (/^\d{1,3}:\d{1,2}:\d{1,2}$/.test(raw)) {
+    const p = raw.split(":").map(Number);
+    if (p[1] > 59 || p[2] > 59) throw new Error("Downtime must be entered as HH:MM:SS.");
+    return String(p[0]).padStart(2,"0") + ":" + String(p[1]).padStart(2,"0") + ":" + String(p[2]).padStart(2,"0");
+  }
+  throw new Error("Enter machine downtime as HH:MM or HH:MM:SS, e.g. 01:15:00.");
 }
 function downtimeToHours(s){
   if (!s) return 0;
@@ -2800,7 +2815,9 @@ async function renderTemplate(templateKey){
         return tpl.fields.every(f => String(e[f.key]||"").trim() !== "");
       });
       if (valid.length === 0) { alert("Fill in at least one complete entry.\n\nEvery field is required."); return; }
-      const toSave = valid.map(e => tpl.toRow(d, e));
+      let toSave;
+      try { toSave = valid.map(e => tpl.toRow(d, e)); }
+      catch (err) { alert(err.message || "Please check the entry values."); return; }
       const existing = getPending(tpl.storageKey);
       savePending(tpl.storageKey, existing.concat(toSave));
       entries = [emptyRow()];
