@@ -3011,9 +3011,9 @@ async function renderDashboard(){
         <div class="entry-card">
           <b>Receipt-confirmed batches missing from annual register</b>
           <p style="font-size:12px;color:var(--dim)">These batches have receipt evidence but no matching annual register entry. Backfill creates clearly labelled RETROSPECTIVE records; it does not invent a weighing operator.</p>
-          ${receiptMissing.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Batch</th><th>Product</th><th>Receipt qty</th><th>Weighing log</th><th>Source</th></tr></thead><tbody>${receiptMissing.map(x=>`<tr><td>${esc(x.batchNo)}</td><td>${esc(x.product||"—")}</td><td>${Number(x.receiptQty||0).toLocaleString()}</td><td>${x.weighingLogged?"Found":"Not found"}</td><td>${esc((x.sources||[]).join(", "))}</td></tr>`).join("")}</tbody></table></div>
+          ${receiptMissing.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Batch</th><th>Product</th><th>Receipt qty</th><th>Weighing log</th><th>Source</th><th>Correction</th></tr></thead><tbody>${receiptMissing.map((x,i)=>`<tr><td>${esc(x.batchNo)}</td><td>${esc(x.product||"—")}</td><td>${Number(x.receiptQty||0).toLocaleString()}</td><td>${x.weighingLogged?"Found":"Not found"}</td><td>${esc((x.sources||[]).join(", "))}</td><td><button class="remove-btn" data-edit-recon="receipt" data-edit-index="${i}">Review / Edit</button></td></tr>`).join("")}</tbody></table></div>
           <button class="action-btn green" id="dash-reconcile-receipts">Backfill ${receiptMissing.length} receipt-backed batches</button>` : `<div class="ok-banner">No receipt-backed batches are missing from the annual register.</div>`}
-          ${activityMissing.length ? `<details style="margin-top:12px"><summary><b>${activityMissing.length} additional batches have filling/packing/coding/shrink evidence only</b></summary><p style="font-size:12px;color:var(--dim)">These are not automatically imported because no receipt record was found. Verify against the BMR or original production record first.</p><div class="table-wrap"><table class="data-table"><thead><tr><th>Batch</th><th>Product</th><th>Evidence</th></tr></thead><tbody>${activityMissing.map(x=>`<tr><td>${esc(x.batchNo)}</td><td>${esc(x.product||"—")}</td><td>${esc((x.sources||[]).join(", "))}</td></tr>`).join("")}</tbody></table></div></details>` : ""}
+          ${activityMissing.length ? `<details style="margin-top:12px"><summary><b>${activityMissing.length} additional batches have filling/packing/coding/shrink evidence only</b></summary><p style="font-size:12px;color:var(--dim)">These are not automatically imported because no receipt record was found. Use Review / Edit beside any row to correct the batch details and add it to the annual register after checking the BMR or original production record.</p><div class="table-wrap"><table class="data-table"><thead><tr><th>Batch</th><th>Product</th><th>Evidence</th><th>Correction</th></tr></thead><tbody>${activityMissing.map((x,i)=>`<tr><td>${esc(x.batchNo)}</td><td>${esc(x.product||"—")}</td><td>${esc((x.sources||[]).join(", "))}</td><td><button class="remove-btn" data-edit-recon="activity" data-edit-index="${i}">Review / Edit</button></td></tr>`).join("")}</tbody></table></div></details>` : ""}
         </div>`;
       const rowHtml = (r, index) => {
         const date = r.Date || r["Date Used"] || r["Saved At"] || r["Logged At"] || "—";
@@ -3057,6 +3057,11 @@ async function renderDashboard(){
       document.querySelectorAll("[data-unit]").forEach(btn => btn.addEventListener("click", () => { document.getElementById("dash-unit").value = btn.dataset.unit; draw(); document.getElementById("dash-search").focus(); }));
       document.getElementById("dash-export").onclick = () => exportDashboardCsv(rows);
       document.querySelectorAll("[data-record-index]").forEach(b=>b.addEventListener("click",()=>showDashboardRecord(rows[Number(b.dataset.recordIndex)])));
+      document.querySelectorAll("[data-edit-recon]").forEach(btn => btn.addEventListener("click", () => {
+        const list = btn.dataset.editRecon === "receipt" ? receiptMissing : activityMissing;
+        const item = list[Number(btn.dataset.editIndex)];
+        if (item) editReconciliationBatch(item, from, to);
+      }));
       const reconcileBtn = document.getElementById("dash-reconcile-receipts");
       if (reconcileBtn) reconcileBtn.onclick = async () => {
         const n = receiptMissing.length;
@@ -3083,6 +3088,69 @@ async function renderDashboard(){
   document.getElementById("dash-apply").onclick = load;
   document.getElementById("dash-refresh").onclick = load;
   await load();
+}
+
+async function editReconciliationBatch(item, fromDate, toDate){
+  const existing = !!item.registered;
+  const modalId = "recon-edit-modal";
+  const old = document.getElementById(modalId); if (old) old.remove();
+  const modal = document.createElement("div");
+  modal.id = modalId; modal.className = "modal-overlay";
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:760px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <b>Correct production batch · ${esc(item.batchNo)}</b>
+        <button class="remove-btn" id="recon-edit-close">Close</button>
+      </div>
+      <div class="info-banner" style="margin-top:12px">
+        Source evidence: ${esc((item.sources||[]).join(", ") || "Annual production register")}<br>
+        ${item.receiptQty ? "Receipt quantity evidence: " + Number(item.receiptQty).toLocaleString() + ". This is not automatically assumed to be final actual output." : "Operational activity evidence only. Verify against the BMR or approved production record."}
+        <br>Weighing log: ${item.weighingLogged ? "Found" : "Not found — if confirmed, this will remain clearly marked as a retrospective missing log."}
+      </div>
+      <div class="entry-row"><label>Batch number (correct if source confirms typo)</label><input class="field" id="recon-batch" value="${esc(item.batchNo)}"></div>
+      <div class="entry-row"><label>Product name</label><input class="field" id="recon-product" value="${esc(item.product||"")}"></div>
+      <div class="entry-row"><label>Production date</label><input class="field" type="date" id="recon-date" value="${esc(toIsoDate(item.date)||"")}"></div>
+      <div class="entry-row"><label>Batch size</label><input class="field" id="recon-size" inputmode="decimal" value="${esc(item.batchSize||"")}"></div>
+      <div class="entry-row"><label>Actual output (enter only from verified production/receipt record)</label><input class="field" id="recon-output" inputmode="decimal" value="${esc(item.actualOutput||"")}"></div>
+      <div class="entry-row"><label>Management correction note</label><textarea class="field" id="recon-note" rows="3" placeholder="Explain the correction and source document reference"></textarea></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="recon-verified"> I have checked this correction against the original BMR, weighing sheet or approved production/receipt record.</label>
+      <div style="font-size:12px;color:var(--dim);margin-bottom:10px">The system records the editor and timestamp. It will not invent a weighing operator or treat filling/packing evidence alone as proof of final batch completion.</div>
+      <button class="action-btn green" id="recon-save">Save correction to annual register</button>
+    </div>`;
+  document.body.appendChild(modal);
+  document.getElementById("recon-edit-close").onclick=()=>modal.remove();
+  document.getElementById("recon-save").onclick=async()=>{
+    const payload={
+      token:getToken(),
+      originalBatchNo:String(item.batchNo||""),
+      batchNo:document.getElementById("recon-batch").value.trim(),
+      product:document.getElementById("recon-product").value.trim(),
+      date:document.getElementById("recon-date").value,
+      batchSize:document.getElementById("recon-size").value.trim(),
+      actualOutput:document.getElementById("recon-output").value.trim(),
+      note:document.getElementById("recon-note").value.trim(),
+      sourceEvidence:(item.sources||[]).join("; "),
+      weighingLogged:!!item.weighingLogged,
+      verified:document.getElementById("recon-verified").checked
+    };
+    if(!payload.batchNo || !payload.product || !payload.date){alert("Batch number, product and production date are required.");return;}
+    if(!payload.verified){alert("Please confirm that you checked the source record before saving.");return;}
+    if(!payload.note){alert("Enter a short correction note and source document reference.");return;}
+    const save=document.getElementById("recon-save"); save.disabled=true; save.textContent="Saving…";
+    try{
+      const result=await apiCall("saveProductionReconciliationRecord",payload);
+      if(!result||!result.ok) throw new Error((result&&result.error)||"Could not save correction");
+      alert(result.updated?"Production register record updated.":"Verified retrospective record added.");
+      modal.remove();
+      await renderDashboard();
+    }catch(e){alert("Save failed: "+e.message);save.disabled=false;save.textContent="Save correction to annual register";}
+  };
+}
+function toIsoDate(value){
+  const s=String(value||"").trim();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d=new Date(s); if(isNaN(d.getTime())) return "";
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 }
 
 function showDashboardRecord(r){
