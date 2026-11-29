@@ -2997,6 +2997,31 @@ async function renderDashboard(){
       const downtime = rows.filter(r => r._unit === "Filling").reduce((s,r) => s + downtimeToHours(r["Machine Downtime"]), 0);
       const unitCards = units.map(u => `<button class="module dashboard" data-unit="${esc(u)}" style="text-align:left"><div class="label">${esc(u)}</div><div class="sub">${unitCounts[u]} record(s) · View records →</div></button>`).join("");
       const sourceWarnings = (resp.sources || []).filter(s => s.missingMonths && s.missingMonths.length);
+      const overview = resp.productionOverview || {};
+      const receiptMissing = overview.receiptBackedMissing || [];
+      const activityMissing = overview.activityOnlyMissing || [];
+      const receiptDiscrepancies = overview.receiptDiscrepancies || [];
+      const batchOverviewHtml = `
+        <h2>Annual production reconciliation · ${esc(overview.year || today.slice(0,4))}</h2>
+        <div class="stat-grid">
+          <div class="stat-card accent"><div class="stat-label">Registered batches</div><div class="stat-value">${Number(overview.registeredBatches||0).toLocaleString()}</div></div>
+          <div class="stat-card green"><div class="stat-label">Distinct batches observed</div><div class="stat-value">${Number(overview.distinctObservedBatches||0).toLocaleString()}</div></div>
+          <div class="stat-card orange"><div class="stat-label">Receipt-backed missing</div><div class="stat-value">${receiptMissing.length.toLocaleString()}</div></div>
+          <div class="stat-card purple"><div class="stat-label">Activity-only missing</div><div class="stat-value">${activityMissing.length.toLocaleString()}</div></div>
+        </div>
+        <div class="entry-card" style="border:1px solid #d97706">
+          <b>Receipt discrepancies requiring management review</b>
+          <p style="font-size:12px;color:var(--dim)">These batches have conflicting receipt records. They are not automatically added or used to overwrite Actual Output. Open each item to inspect the individual receipt entries and resolve it using the original receipt documents.</p>
+          ${receiptDiscrepancies.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Batch</th><th>Product</th><th>Problem</th><th>Receipt sources</th><th>Action</th></tr></thead><tbody>${receiptDiscrepancies.map((x,i)=>`<tr><td>${esc(x.batchNo)}</td><td>${esc(x.product||"—")}</td><td><span style="color:#b45309;font-weight:700">${esc((x.receiptIssues||[]).join("; ")||"Conflicting receipt entries")}</span></td><td>${esc((x.sources||[]).join(", "))}</td><td><button class="remove-btn" data-edit-recon="discrepancy" data-edit-index="${i}">Review / Resolve</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="ok-banner">No receipt discrepancies are currently flagged.</div>`}
+        </div>
+        <div class="entry-card">
+          <b>Receipt-confirmed batches missing from annual register</b>
+          <p style="font-size:12px;color:var(--dim)">These batches have receipt evidence but no matching annual register entry. Receipt copies are deduplicated by reference and batch. Conflicting or ambiguous receipts are held for manual review and excluded from automatic backfill.</p>
+          <button class="action-btn alt" id="dash-sync-receipt-output">Reconcile existing Actual Output from receipt logs</button>
+          ${receiptMissing.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Batch</th><th>Product</th><th>Receipt qty / review</th><th>Weighing log</th><th>Source</th><th>Correction</th></tr></thead><tbody>${receiptMissing.map((x,i)=>`<tr><td>${esc(x.batchNo)}</td><td>${esc(x.product||"—")}</td><td>${x.receiptStatus === "VERIFIED" ? Number(x.receiptQty||0).toLocaleString() : `<span style="color:#b45309;font-weight:700">REVIEW REQUIRED</span>`}</td><td>${x.weighingLogged?"Found":"Not found"}</td><td>${esc((x.sources||[]).join(", "))}</td><td><button class="remove-btn" data-edit-recon="receipt" data-edit-index="${i}">Review / Edit</button></td></tr>`).join("")}</tbody></table></div>
+          ${receiptMissing.some(x=>x.receiptStatus === "VERIFIED" && Number(x.receiptQty)>0) ? `<button class="action-btn green" id="dash-reconcile-receipts">Backfill ${receiptMissing.filter(x=>x.receiptStatus === "VERIFIED" && Number(x.receiptQty)>0).length} verified receipt-backed batches</button>` : `<div class="info-banner">No receipt-backed batch is currently safe for automatic backfill. Review the receipt conflicts individually.</div>`}` : `<div class="ok-banner">No receipt-backed batches are missing from the annual register.</div>`}
+          ${activityMissing.length ? `<details style="margin-top:12px"><summary><b>${activityMissing.length} additional batches have filling/packing/coding/shrink evidence only</b></summary><p style="font-size:12px;color:var(--dim)">These are not automatically imported because no receipt record was found. Use Review / Edit beside any row to correct the batch details and add it to the annual register after checking the BMR or original production record.</p><div class="table-wrap"><table class="data-table"><thead><tr><th>Batch</th><th>Product</th><th>Evidence</th><th>Correction</th></tr></thead><tbody>${activityMissing.map((x,i)=>`<tr><td>${esc(x.batchNo)}</td><td>${esc(x.product||"—")}</td><td>${esc((x.sources||[]).join(", "))}</td><td><button class="remove-btn" data-edit-recon="activity" data-edit-index="${i}">Review / Edit</button></td></tr>`).join("")}</tbody></table></div></details>` : ""}
+        </div>`;
       const rowHtml = (r, index) => {
         const date = r.Date || r["Date Used"] || r["Saved At"] || r["Logged At"] || "—";
         const product = r.Product || r["Product Name"] || r["Production Name"] || r.Activity || r["Product_Batch"] || "—";
@@ -3006,9 +3031,10 @@ async function renderDashboard(){
         return `<tr><td>${esc(date)}</td><td>${esc(r._unit)}</td><td>${esc(product)}</td><td>${esc(batch)}</td><td>${esc(quantity)}</td><td>${esc(operator)}</td><td><button class="remove-btn" data-record-index="${index}">View</button></td></tr>`;
       };
       box.innerHTML = `
+        ${batchOverviewHtml}
         ${sourceWarnings.length ? `<div class="info-banner">Some monthly sheets do not exist yet. Missing sheets are treated as not-yet-created, not as evidence of missing entries.</div>` : `<div class="ok-banner">All available monthly data sources checked.</div>`}
         <div class="stat-grid">
-          <div class="stat-card accent"><div class="stat-label">Total records</div><div class="stat-value">${rows.length.toLocaleString()}</div></div>
+          <div class="stat-card accent"><div class="stat-label">Operational log records in selected period</div><div class="stat-value">${rows.length.toLocaleString()}</div></div>
           <div class="stat-card green"><div class="stat-label">Filling + Packing output</div><div class="stat-value">${output.toLocaleString()}</div></div>
           <div class="stat-card orange"><div class="stat-label">Filling downtime</div><div class="stat-value">${downtime.toFixed(2)} h</div></div>
           <div class="stat-card purple"><div class="stat-label">Reporting units</div><div class="stat-value">${units.filter(u => unitCounts[u] > 0).length}/8</div></div>
@@ -3038,15 +3064,115 @@ async function renderDashboard(){
       document.querySelectorAll("[data-unit]").forEach(btn => btn.addEventListener("click", () => { document.getElementById("dash-unit").value = btn.dataset.unit; draw(); document.getElementById("dash-search").focus(); }));
       document.getElementById("dash-export").onclick = () => exportDashboardCsv(rows);
       document.querySelectorAll("[data-record-index]").forEach(b=>b.addEventListener("click",()=>showDashboardRecord(rows[Number(b.dataset.recordIndex)])));
-      setStatus(`Dashboard loaded · ${rows.length} records`);
+      document.querySelectorAll("[data-edit-recon]").forEach(btn => btn.addEventListener("click", () => {
+        const list = btn.dataset.editRecon === "receipt" ? receiptMissing : (btn.dataset.editRecon === "discrepancy" ? receiptDiscrepancies : activityMissing);
+        const item = list[Number(btn.dataset.editIndex)];
+        if (item) editReconciliationBatch(item, from, to);
+      }));
+      const syncOutputBtn = document.getElementById("dash-sync-receipt-output");
+      if (syncOutputBtn) syncOutputBtn.onclick = async () => {
+        if (!confirm("Update Actual Output in the annual register from deduplicated Production Receipt records only? Conflicting or ambiguous receipt batches will be skipped and listed for manual review. A complete audit entry will be recorded.")) return;
+        syncOutputBtn.disabled = true; syncOutputBtn.textContent = "Reconciling receipt totals…";
+        try {
+          const result = await apiCall("syncProductionActualOutputsFromReceipts", {token:getToken()});
+          if (!result || !result.ok) throw new Error((result && result.error) || "Receipt output reconciliation failed");
+          alert(`Receipt reconciliation complete. Updated ${result.updated}; unchanged ${result.unchanged}; held for review ${result.reviewRequired}; no receipt evidence ${result.noReceiptEvidence}.`);
+          await load();
+        } catch(e) {
+          alert("Receipt reconciliation failed: " + e.message);
+          syncOutputBtn.disabled = false; syncOutputBtn.textContent = "Reconcile existing Actual Output from receipt logs";
+        }
+      };
+      const reconcileBtn = document.getElementById("dash-reconcile-receipts");
+      if (reconcileBtn) reconcileBtn.onclick = async () => {
+        const n = receiptMissing.length;
+        if (!confirm(`Backfill ${n} batches that have production receipt evidence but are missing from the annual Production register? Each row will be marked RETROSPECTIVE and the weighing operator will remain NOT RECORDED.`)) return;
+        reconcileBtn.disabled = true; reconcileBtn.textContent = "Reconciling…";
+        try {
+          const result = await apiCall("reconcileProductionFromReceipts", {token:getToken()});
+          if (!result || !result.ok) throw new Error((result && result.error) || "Reconciliation failed");
+          alert(`Reconciliation complete. Added ${result.added} retrospective batch records. Skipped ${result.skipped}.`);
+          await load();
+        } catch(e) {
+          alert("Reconciliation failed: " + e.message);
+          reconcileBtn.disabled = false; reconcileBtn.textContent = `Backfill ${n} receipt-backed batches`;
+        }
+      };
+      setStatus(`Dashboard loaded · ${rows.length} operational records`);
+
     } catch(err) {
-      box.innerHTML = `<div class="err-banner">Dashboard could not load: ${esc(err.message)}<br/>Please refresh or check your connection. The dashboard will not report failed reads as zero records.</div>`;
+      const isOldBackend = String(err.message||"").indexOf("Unknown action: dashboardData") >= 0;
+      box.innerHTML = `<div class="err-banner">Dashboard could not load: ${esc(err.message)}<br/>${isOldBackend ? "The Apps Script version connected to this PWA does not yet contain dashboardData. Replace Code.gs with the supplied reconciled backend and update the EXISTING Web App deployment (do not create a new URL)." : "Please refresh or check your connection. The dashboard will not report failed reads as zero records."}</div>`;
       setStatus("Dashboard load failed");
     }
   };
   document.getElementById("dash-apply").onclick = load;
   document.getElementById("dash-refresh").onclick = load;
   await load();
+}
+
+async function editReconciliationBatch(item, fromDate, toDate){
+  const existing = !!item.registered;
+  const modalId = "recon-edit-modal";
+  const old = document.getElementById(modalId); if (old) old.remove();
+  const modal = document.createElement("div");
+  modal.id = modalId; modal.className = "modal-overlay";
+  modal.innerHTML = `
+    <div class="modal-card" style="max-width:760px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <b>Correct production batch · ${esc(item.batchNo)}</b>
+        <button class="remove-btn" id="recon-edit-close">Close</button>
+      </div>
+      <div class="info-banner" style="margin-top:12px">
+        Source evidence: ${esc((item.sources||[]).join(", ") || "Annual production register")}<br>
+        ${item.receiptStatus === "VERIFIED" ? "Verified, deduplicated receipt quantity: " + Number(item.receiptQty).toLocaleString() + ". The editor pre-fills Actual Output from this deduplicated receipt total; verify it before saving." : (item.receiptStatus === "REVIEW_REQUIRED" ? "Receipt evidence requires review: " + (item.receiptIssues||[]).join("; ") : "Operational activity evidence only. Verify against the BMR or approved production record.")}
+        <br>Weighing log: ${item.weighingLogged ? "Found" : "Not found — if confirmed, this will remain clearly marked as a retrospective missing log."}
+        ${(item.receiptDetails||[]).length ? `<div style="margin-top:10px"><b>Individual receipt entries — inspect before resolving</b><div class="table-wrap"><table class="data-table"><thead><tr><th>Source sheet</th><th>Row</th><th>Date</th><th>Reference</th><th>Product</th><th>Quantity</th></tr></thead><tbody>${item.receiptDetails.map(d=>`<tr><td>${esc(d.source)}</td><td>${esc(d.row)}</td><td>${esc(d.date||"—")}</td><td>${esc(d.reference||"—")}</td><td>${esc(d.product||"—")}</td><td>${Number(d.quantity||0).toLocaleString()}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
+      </div>
+      <div class="entry-row"><label>Batch number (correct if source confirms typo)</label><input class="field" id="recon-batch" value="${esc(item.batchNo)}"></div>
+      <div class="entry-row"><label>Product name</label><input class="field" id="recon-product" value="${esc(item.product||"")}"></div>
+      <div class="entry-row"><label>Production date</label><input class="field" type="date" id="recon-date" value="${esc(toIsoDate(item.date)||"")}"></div>
+      <div class="entry-row"><label>Batch size</label><input class="field" id="recon-size" inputmode="decimal" value="${esc(item.batchSize||"")}"></div>
+      <div class="entry-row"><label>Actual output (enter only from verified production/receipt record)</label><input class="field" id="recon-output" inputmode="decimal" value="${esc(item.actualOutput || (item.receiptStatus === "VERIFIED" ? item.receiptQty : ""))}"></div>
+      <div class="entry-row"><label>Management correction note</label><textarea class="field" id="recon-note" rows="3" placeholder="Explain the correction and source document reference"></textarea></div>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin:12px 0"><input type="checkbox" id="recon-verified"> I have checked this correction against the original BMR, weighing sheet or approved production/receipt record.</label>
+      <div style="font-size:12px;color:var(--dim);margin-bottom:10px">The system records the editor and timestamp. It will not invent a weighing operator or treat filling/packing evidence alone as proof of final batch completion.</div>
+      <button class="action-btn green" id="recon-save">Save correction to annual register</button>
+    </div>`;
+  document.body.appendChild(modal);
+  document.getElementById("recon-edit-close").onclick=()=>modal.remove();
+  document.getElementById("recon-save").onclick=async()=>{
+    const payload={
+      token:getToken(),
+      originalBatchNo:String(item.batchNo||""),
+      batchNo:document.getElementById("recon-batch").value.trim(),
+      product:document.getElementById("recon-product").value.trim(),
+      date:document.getElementById("recon-date").value,
+      batchSize:document.getElementById("recon-size").value.trim(),
+      actualOutput:document.getElementById("recon-output").value.trim(),
+      note:document.getElementById("recon-note").value.trim(),
+      sourceEvidence:(item.sources||[]).join("; "),
+      weighingLogged:!!item.weighingLogged,
+      verified:document.getElementById("recon-verified").checked
+    };
+    if(!payload.batchNo || !payload.product || !payload.date){alert("Batch number, product and production date are required.");return;}
+    if(!payload.verified){alert("Please confirm that you checked the source record before saving.");return;}
+    if(!payload.note){alert("Enter a short correction note and source document reference.");return;}
+    const save=document.getElementById("recon-save"); save.disabled=true; save.textContent="Saving…";
+    try{
+      const result=await apiCall("saveProductionReconciliationRecord",payload);
+      if(!result||!result.ok) throw new Error((result&&result.error)||"Could not save correction");
+      alert(result.updated?"Production register record updated.":"Verified retrospective record added.");
+      modal.remove();
+      await renderDashboard();
+    }catch(e){alert("Save failed: "+e.message);save.disabled=false;save.textContent="Save correction to annual register";}
+  };
+}
+function toIsoDate(value){
+  const s=String(value||"").trim();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const d=new Date(s); if(isNaN(d.getTime())) return "";
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 }
 
 function showDashboardRecord(r){
