@@ -1024,20 +1024,68 @@ async function safeFetch(sheetName){ try { return await fetchSheet(sheetName); }
 // ============================================================
 // WRITE / BATCH / RECEIPT
 // ============================================================
+// Send small JSONP payloads. Large GET URLs can be rejected by browsers,
+// proxies or Apps Script before the server receives the records.
+const SYNC_BATCH_SIZE = 5;
+const SYNC_MAX_ENCODED_URL = 6500;
+const syncLocks = Object.create(null);
+const lastSyncErrors = Object.create(null);
+
+function buildSyncBatches(sheetName, rows){
+  const token = getToken();
+  const batches = [];
+  let batch = [];
+  rows.forEach(row => {
+    const candidate = batch.concat([row]);
+    const encodedRows = encodeURIComponent(JSON.stringify(candidate));
+    const estimatedUrlLength = API_BASE.length + 180 + encodeURIComponent(token).length +
+      encodeURIComponent(sheetName).length + encodedRows.length;
+    if (batch.length && (candidate.length > SYNC_BATCH_SIZE || estimatedUrlLength > SYNC_MAX_ENCODED_URL)) {
+      batches.push(batch);
+      batch = [row];
+    } else {
+      batch = candidate;
+    }
+  });
+  if (batch.length) batches.push(batch);
+  return batches;
+}
+
+function removeConfirmedPending(storageKey, confirmedRows){
+  // Remove only acknowledged rows. Any rows added while sync was running stay queued.
+  const current = getPending(storageKey);
+  const counts = new Map();
+  confirmedRows.forEach(row => {
+    const key = JSON.stringify(row);
+    counts.set(key, (counts.get(key) || 0) + 1);
+  });
+  const remaining = [];
+  current.forEach(row => {
+    const key = JSON.stringify(row);
+    const count = counts.get(key) || 0;
+    if (count > 0) counts.set(key, count - 1);
+    else remaining.push(row);
+  });
+  savePending(storageKey, remaining);
+}
+
 async function postRows(sheetName, rows){
-  if (!rows || !rows.length) return false;
+  if (!rows || !rows.length) return { ok:true, added:0, skippedDuplicates:0 };
   try {
-    const resp = await apiCall("append", { token: getToken(), sheet: sheetName, rows: JSON.stringify(rows) });
-    return !!(resp && resp.ok);
-  } catch(e) { return false; }
+    const resp = await apiCall("append", { token:getToken(), sheet:sheetName, rows:JSON.stringify(rows) });
+    if (resp && resp.ok) return resp;
+    return { ok:false, error:(resp && (resp.error || resp.message)) || "Server did not confirm receipt" };
+  } catch(e) {
+    return { ok:false, error:(e && e.message) || "Network request failed" };
+  }
 }
 
 async function lookupBatch(batchNo) {
   if (!batchNo) return null;
   try {
     const resp = await apiCall("lookupBatch", { token: getToken(), batchNo: batchNo });
-    return resp && resp.ok && resp.found ? resp : null;
-  } catch(e) { return null; }
+    return resp || null; // Preserve found:false so the caller can distinguish an unknown batch from a network failure.
+  } catch(e) { return { ok:false, error:(e && e.message) || "Batch lookup failed" }; }
 }
 
 async function productionSaveReceipt(items) {
@@ -1048,13 +1096,34 @@ async function productionSaveReceipt(items) {
 }
 
 async function syncPending(sheetName, storageKey){
-  const pending = getPending(storageKey);
-  if (!pending.length) return { sent:0, remaining:0 };
-  setStatus(`Sending ${pending.length}…`);
-  const ok = await postRows(sheetName, pending);
-  if (ok) { savePending(storageKey, []); setStatus(`Sent ${pending.length}`); return { sent: pending.length, remaining: 0 }; }
-  setStatus(`Send failed (${pending.length} kept)`);
-  return { sent: 0, remaining: pending.length };
+  if (syncLocks[storageKey]) return { sent:0, remaining:getPending(storageKey).length, error:"A sync is already running for this section." };
+  syncLocks[storageKey] = true;
+  let sent = 0;
+  try {
+    const pending = getPending(storageKey);
+    if (!pending.length) { delete lastSyncErrors[storageKey]; return { sent:0, remaining:0 }; }
+    const batches = buildSyncBatches(sheetName, pending);
+    setStatus(`Sending ${pending.length} ${sheetName} record(s) in ${batches.length} small batch(es)…`);
+    for (let i = 0; i < batches.length; i++) {
+      const batch = batches[i];
+      const result = await postRows(sheetName, batch);
+      if (!result.ok) {
+        const error = String(result.error || "Server did not confirm receipt");
+        lastSyncErrors[storageKey] = error;
+        const remaining = getPending(storageKey).length;
+        setStatus(`Sync stopped: ${error}. ${remaining} record(s) remain on this device.`);
+        return { sent, remaining, error };
+      }
+      removeConfirmedPending(storageKey, batch);
+      sent += batch.length;
+    }
+    delete lastSyncErrors[storageKey];
+    const remaining = getPending(storageKey).length;
+    setStatus(`Sync complete: ${sent} confirmed; ${remaining} still pending.`);
+    return { sent, remaining };
+  } finally {
+    delete syncLocks[storageKey];
+  }
 }
 async function syncTemplate(tpl){ return syncPending(tpl.sheetName, tpl.storageKey); }
 async function syncWeighingPending(){
@@ -2731,9 +2800,10 @@ async function renderTemplate(templateKey){
     const renderSyncBanner = () => {
       const pending = getPending(tpl.storageKey);
       if (pending.length === 0) { syncBox.innerHTML = `<div class="ok-banner">✅ No pending entries. All sent.</div>`; return; }
-      syncBox.innerHTML = `<div class="info-banner">${pending.length} pending entr${pending.length===1?"y":"ies"} waiting to sync.<div style="margin-top:10px"><button class="action-btn orange" id="tplSyncNow">🔄 Sync Now</button></div></div>`;
+      const syncError = lastSyncErrors[tpl.storageKey];
+      syncBox.innerHTML = `<div class="info-banner">${pending.length} pending entr${pending.length===1?"y":"ies"} waiting to sync.${syncError ? `<div class="err-banner" style="margin-top:8px">Last sync error: ${esc(syncError)}</div>` : ""}<div style="margin-top:10px"><button class="action-btn orange" id="tplSyncNow">🔄 Sync Now</button></div></div>`;
       const btn = syncBox.querySelector("#tplSyncNow");
-      if (btn) btn.onclick = async () => { await syncTemplate(tpl); renderSyncBanner(); renderPending(); };
+      if (btn) btn.onclick = async () => { btn.disabled = true; btn.textContent = "Syncing…"; await syncTemplate(tpl); renderSyncBanner(); renderPending(); };
     };
 
     const renderEntries = () => {
@@ -2913,6 +2983,7 @@ async function renderReceipt(){
             <button class="picker-btn" data-prod="${i}">${it.product ? esc(it.product) : "Tap to choose product"}</button></div>
           <div class="entry-row"><label>Batch No</label>
             <input data-batch="${i}" value="${esc(it.batch_no)}" placeholder="e.g. B-101"/></div>
+          <div data-batch-info="${i}" class="info-banner" style="display:${it.batchInfo ? 'block' : 'none'};margin:6px 0">${it.batchInfo || ''}</div>
           <div class="entry-row"><label>Quantity Received</label>
             <input data-qty="${i}" type="number" inputmode="numeric" value="${esc(it.qty)}" placeholder="e.g. 500"/></div>
         </div>`).join("");
@@ -2932,7 +3003,35 @@ async function renderReceipt(){
           }
         };
       });
-      itemsBox.querySelectorAll("[data-batch]").forEach(inp => { inp.oninput = e => { items[+e.target.getAttribute("data-batch")].batch_no = e.target.value; }; });
+      itemsBox.querySelectorAll("[data-batch]").forEach(inp => {
+        inp.oninput = e => {
+          const i = +e.target.getAttribute("data-batch");
+          items[i].batch_no = e.target.value;
+          items[i].batchInfo = "";
+          const info = itemsBox.querySelector(`[data-batch-info="${i}"]`);
+          if (info) { info.style.display = "none"; info.textContent = ""; }
+        };
+        inp.onchange = async e => {
+          const i = +e.target.getAttribute("data-batch");
+          const bn = String(e.target.value || "").trim();
+          const info = itemsBox.querySelector(`[data-batch-info="${i}"]`);
+          if (!bn || !info) return;
+          info.style.display = "block"; info.textContent = "Checking batch against Production Register…";
+          const hit = await lookupBatch(bn);
+          if (!items[i] || String(items[i].batch_no || "").trim() !== bn) return;
+          let message = "";
+          if (!hit || !hit.ok) message = "⚠️ Could not verify this batch now. You may continue with the existing receipt process.";
+          else if (!hit.found) message = "⚠️ Batch not found in the current Production Register. Check the batch number before saving.";
+          else {
+            const productMatches = !items[i].productCode || !hit.productCode || matchCodes(items[i].productCode, hit.productCode);
+            const details = `Verified batch ${esc(hit.batchNo)} · Batch size: ${esc(hit.batchSize || "Not recorded")}`;
+            message = productMatches ? `✅ ${details}` : `⚠️ Product mismatch. Register shows ${esc(hit.productName || hit.productCode)}. ${details}`;
+            items[i].batchLookup = hit;
+          }
+          items[i].batchInfo = message;
+          info.innerHTML = message; info.style.display = "block";
+        };
+      });
       itemsBox.querySelectorAll("[data-qty]").forEach(inp => { inp.oninput = e => { items[+e.target.getAttribute("data-qty")].qty = e.target.value; }; });
       itemsBox.querySelectorAll("[data-rm]").forEach(btn => {
         btn.onclick = () => {
